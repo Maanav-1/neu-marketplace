@@ -1,0 +1,36 @@
+spring:
+  # H2 Database for local development
+  datasource:
+    url: jdbc:h2:mem:neumarketdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Mail (using fake SMTP for dev - emails logged to console)
+  mail:
+    host: localhost
+    port: 1025
+
+# JWT secret for development only - NEVER use in production
+jwt:
+  secret: devOnlySecretKeyForLocalTestingThatIsAtLeast256BitsLongAndShouldNeverBeUsedInProduction2024
+
+# Logging
+logging:
+  level:
+    com.neumarket: DEBUG
+    org.springframework.security: DEBUG

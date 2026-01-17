@@ -1,0 +1,40 @@
+spring:
+  # Azure SQL Database
+  datasource:
+    url: jdbc:sqlserver://${DB_HOST}:1433;database=${DB_NAME};encrypt=true;trustServerCertificate=false;hostNameInCertificate=*.database.windows.net;loginTimeout=30;
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    database-platform: org.hibernate.dialect.SQLServerDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+  # Mail (SendGrid or SMTP)
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+# Azure Blob Storage
+azure:
+  storage:
+    connection-string: ${AZURE_STORAGE_CONNECTION_STRING}
+    container-name: ${AZURE_STORAGE_CONTAINER:listings-images}
+
+  signalr:
+    connection-string: ${AZURE_SIGNALR_CONNECTION_STRING}
+
+# Logging
+logging:
+  level:
+    com.neumarket: INFO
+    org.springframework.security: WARN

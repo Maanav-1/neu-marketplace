@@ -1,0 +1,33 @@
+# src/main/resources/application.yml
+spring:
+  profiles:
+    active: dev
+  application:
+    name: neu-marketplace
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 25MB
+
+jwt:
+  # Provided via environment variables in production, or application-dev.yml locally
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+app:
+  # Domain restriction for signups
+  allowed-email-domain: "@northeastern.edu"
+  # Expiry for verification and reset codes
+  verification-code-expiry-minutes: 15
+  # The email address that appears in the "From" field
+  email:
+    from: "noreply@neumarketplace.com"
+
+  # Business rules for listings and cleanup
+  listings:
+    expiry-days: 30
+  cleanup:
+    unverified-user-expiry-hours: 24
+    purge-deleted-listings-days: 30
+  images:
+    max-file-size-mb: 5
