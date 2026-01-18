@@ -9,21 +9,30 @@ spring:
       max-file-size: 5MB
       max-request-size: 25MB
 
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - email
+              - profile
+
 jwt:
-  # Provided via environment variables in production, or application-dev.yml locally
   secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION:86400000}
 
 app:
-  # Domain restriction for signups
-  allowed-email-domain: "@northeastern.edu"
-  # Expiry for verification and reset codes
+  # Any valid email is now allowed. Verification is enforced at the service level for chat.
   verification-code-expiry-minutes: 15
-  # The email address that appears in the "From" field
   email:
     from: "noreply@neumarketplace.com"
+  oauth2:
+    # Redirect URI after successful login
+    authorized-redirect-uri: "http://localhost:3000/oauth2/redirect"
 
-  # Business rules for listings and cleanup
   listings:
     expiry-days: 30
   cleanup:

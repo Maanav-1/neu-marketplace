@@ -51,6 +51,14 @@ public class ConversationService {
    */
   @Transactional
   public ConversationResponse getOrCreateConversation(Long listingId, Long buyerId) {
+    User buyer = userRepository.findById(buyerId)
+        .orElseThrow(() -> new ResourceNotFoundException("User", "id", buyerId));
+
+    // Restriction: User must be verified to start a conversation
+    if (!buyer.getEmailVerified()) {
+      throw new BadRequestException("Please verify your email before chatting with sellers.");
+    }
+
     Listing listing = listingRepository.findById(listingId)
         .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
 
@@ -67,10 +75,6 @@ public class ConversationService {
       int unreadCount = messageRepository.countUnreadMessages(conv.getId(), buyerId);
       return ConversationResponse.fromEntity(conv, buyerId, unreadCount);
     }
-
-    // Create new conversation
-    User buyer = userRepository.findById(buyerId)
-        .orElseThrow(() -> new ResourceNotFoundException("User", "id", buyerId));
 
     Conversation conversation = Conversation.builder()
         .listing(listing)
