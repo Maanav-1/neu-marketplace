@@ -21,8 +21,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   boolean existsByEmail(String email);
 
-  // Admin: Get all users with pagination
-  Page<User> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
 
   // Admin: Search users
   @Query("SELECT u FROM User u WHERE " +

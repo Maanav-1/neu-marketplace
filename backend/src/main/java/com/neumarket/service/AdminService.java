@@ -50,7 +50,8 @@ public class AdminService {
     if (search != null && !search.isBlank()) {
       userPage = userRepository.searchUsers(search.trim(), pageable);
     } else {
-      userPage = userRepository.findAllByOrderByCreatedAtDesc(pageable);
+      // FIX: Use standard findAll(pageable) instead of findAllByOrderByCreatedAtDesc
+      userPage = userRepository.findAll(pageable);
     }
 
     List<AdminUserResponse> content = userPage.getContent().stream()
@@ -165,7 +166,8 @@ public class AdminService {
     } else if (status != null) {
       listingPage = listingRepository.findByStatus(status, pageable);
     } else {
-      listingPage = listingRepository.findAllByOrderByCreatedAtDesc(pageable);
+      // FIX: Use standard findAll(pageable) instead of findAllByOrderByCreatedAtDesc
+      listingPage = listingRepository.findAll(pageable);
     }
 
     List<ListingSummaryResponse> content = listingPage.getContent().stream()
@@ -199,7 +201,8 @@ public class AdminService {
     } else if (type != null) {
       reportPage = reportRepository.findByReportType(type, pageable);
     } else {
-      reportPage = reportRepository.findAllByOrderByCreatedAtDesc(pageable);
+      // FIX: Use standard findAll(pageable) instead of findAllByOrderByCreatedAtDesc
+      reportPage = reportRepository.findAll(pageable);
     }
 
     List<ReportResponse> content = reportPage.getContent().stream()

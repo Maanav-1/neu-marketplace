@@ -43,8 +43,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
       Pageable pageable
   );
 
-  // Admin: Get all listings with pagination
-  Page<Listing> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
 
   // Admin: Get listings by status
   Page<Listing> findByStatus(ListingStatus status, Pageable pageable);

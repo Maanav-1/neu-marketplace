@@ -21,8 +21,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
   Page<Report> findByStatusAndReportType(ReportStatus status, ReportType reportType, Pageable pageable);
 
-  // Get all reports ordered by date
-  Page<Report> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
 
   // Get pending reports
   List<Report> findByStatusOrderByCreatedAtAsc(ReportStatus status);
