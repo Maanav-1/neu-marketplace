@@ -34,6 +34,14 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     User user;
     if (userOptional.isPresent()) {
       user = userOptional.get();
+
+      // FIX: Verify the user is not blocked before proceeding
+      if (Boolean.TRUE.equals(user.getBlocked())) {
+        throw new org.springframework.security.authentication.LockedException(
+            "This account has been blocked: " + user.getBlockReason()
+        );
+      }
+
       user.setName(name);
       user.setProfilePicUrl(picture);
       userRepository.save(user);

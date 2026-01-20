@@ -1,5 +1,6 @@
 package com.neumarket.service;
 
+import com.neumarket.enums.Role;
 import com.neumarket.dto.request.*;
 import com.neumarket.dto.response.AuthResponse;
 import com.neumarket.exception.BadRequestException;
@@ -9,6 +10,7 @@ import com.neumarket.model.User;
 import com.neumarket.repository.UserRepository;
 import com.neumarket.security.JwtTokenProvider;
 import com.neumarket.security.UserPrincipal;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,10 +43,34 @@ public class AuthService {
   public void signup(SignupRequest request) {
     String email = request.getEmail().toLowerCase().trim();
 
-    if (userRepository.existsByEmail(email)) {
-      throw new BadRequestException("Email already registered");
+    // Check if the user already exists
+    Optional<User> existingUser = userRepository.findByEmail(email);
+
+    if (existingUser.isPresent()) {
+      User user = existingUser.get();
+
+      // If the user is already verified, block the signup
+      if (user.getEmailVerified()) {
+        throw new BadRequestException("Email already registered");
+      }
+
+      // If not verified, update their details and resend the code
+      // This handles cases where they might have entered a wrong name or password first
+      user.setName(request.getName().trim());
+      user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+
+      String newCode = generateVerificationCode();
+      user.setVerificationCode(newCode);
+      user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(verificationCodeExpiryMinutes));
+
+      userRepository.save(user);
+      emailService.sendVerificationEmail(email, newCode);
+
+      log.info("Unverified user updated details and resent code to: {}", email);
+      return; // Exit early so we don't try to create a duplicate row
     }
 
+    // Original logic for completely new users
     String verificationCode = generateVerificationCode();
 
     User user = User.builder()
@@ -59,7 +85,7 @@ public class AuthService {
 
     userRepository.save(user);
     emailService.sendVerificationEmail(email, verificationCode);
-    log.info("User registered: {}", email);
+    log.info("New user registered: {}", email);
   }
 
   @Transactional
@@ -183,6 +209,7 @@ public class AuthService {
             .email(user.getEmail())
             .name(user.getName())
             .profilePicUrl(user.getProfilePicUrl())
+            .role(user.getRole())
             .emailVerified(user.getEmailVerified())
             .build())
         .build();

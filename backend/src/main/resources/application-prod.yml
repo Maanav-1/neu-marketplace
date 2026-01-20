@@ -11,7 +11,7 @@ spring:
       ddl-auto: update
     show-sql: false
 
-  # Mail (SendGrid or SMTP)
+  # Mail (Gmail / SMTP)
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}
@@ -27,11 +27,8 @@ spring:
 # Azure Blob Storage
 azure:
   storage:
-    connection-string: ${AZURE_STORAGE_CONNECTION_STRING}
+    connection-string: "DefaultEndpointsProtocol=https;AccountName=neumarketstorage;AccountKey=REMOVED;EndpointSuffix=core.windows.net"
     container-name: ${AZURE_STORAGE_CONTAINER:listings-images}
-
-  signalr:
-    connection-string: ${AZURE_SIGNALR_CONNECTION_STRING}
 
 # Logging
 logging:

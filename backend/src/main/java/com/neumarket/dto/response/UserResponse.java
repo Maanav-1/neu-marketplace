@@ -1,5 +1,6 @@
 package com.neumarket.dto.response;
 
+import com.neumarket.enums.Role;
 import com.neumarket.model.User;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,6 +21,7 @@ public class UserResponse {
   private String phone;
   private String profilePicUrl;
   private Boolean emailVerified;
+  private Role role;
   private LocalDateTime memberSince;
 
   // Full response (for own profile)
@@ -31,6 +33,7 @@ public class UserResponse {
         .phone(user.getPhone())
         .profilePicUrl(user.getProfilePicUrl())
         .emailVerified(user.getEmailVerified())
+        .role(user.getRole())
         .memberSince(user.getCreatedAt())
         .build();
   }

@@ -69,7 +69,7 @@ public class UserPrincipal implements UserDetails, OAuth2User {
   public boolean isAccountNonExpired() { return true; }
 
   @Override
-  public boolean isAccountNonLocked() { return blocked == null || !blocked; }
+  public boolean isAccountNonLocked() { return !blocked; }
 
   @Override
   public boolean isCredentialsNonExpired() { return true; }

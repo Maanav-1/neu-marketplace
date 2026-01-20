@@ -1,7 +1,7 @@
 # src/main/resources/application.yml
 spring:
   profiles:
-    active: dev
+    active: prod
   application:
     name: neu-marketplace
   servlet:
@@ -28,10 +28,10 @@ app:
   # Any valid email is now allowed. Verification is enforced at the service level for chat.
   verification-code-expiry-minutes: 15
   email:
-    from: "noreply@neumarketplace.com"
+    from: "projects.chellanimaanav@gmail.com"
   oauth2:
     # Redirect URI after successful login
-    authorized-redirect-uri: "http://localhost:3000/oauth2/redirect"
+    authorized-redirect-uri: "http://localhost:5173/oauth/callback"
 
   listings:
     expiry-days: 30
