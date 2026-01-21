@@ -37,7 +37,7 @@ public class SecurityConfig {
         .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/auth/**", "/oauth2/**","/api/test/public/").permitAll()
+            .requestMatchers("/api/auth/**", "/oauth2/**","/api/test/public").permitAll()
             .requestMatchers("/api/listings/**","/login/").permitAll()
             .anyRequest().authenticated()
         )
