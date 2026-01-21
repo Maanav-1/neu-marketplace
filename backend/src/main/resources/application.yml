@@ -22,7 +22,7 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration: ${JWT_EXPIRATION:86400000}
+  expiration: ${JWT_EXPIRATION:3600000}
 
 app:
   # Any valid email is now allowed. Verification is enforced at the service level for chat.
