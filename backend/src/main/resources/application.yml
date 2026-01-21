@@ -31,7 +31,7 @@ app:
     from: "projects.chellanimaanav@gmail.com"
   oauth2:
     # Redirect URI after successful login
-    authorized-redirect-uri: "http://localhost:5173/oauth/callback"
+    authorized-redirect-uri: "https://neu-marketplace.vercel.app/oauth/callback"
 
   listings:
     expiry-days: 30

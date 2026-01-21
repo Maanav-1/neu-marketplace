@@ -20,7 +20,7 @@ public class CorsConfig {
     config.setAllowedOrigins(Arrays.asList(
         "http://localhost:3000",      // React dev server
         "http://localhost:5173",      // Vite dev server
-        "https://your-frontend.com"   // Production frontend
+        "https://neu-marketplace.vercel.app"   // Production frontend
     ));
 
     // Allow these HTTP methods
