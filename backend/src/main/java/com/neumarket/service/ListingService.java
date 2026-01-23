@@ -235,10 +235,13 @@ public class ListingService {
   }
 
   private String generateSlug(String title) {
-    String base = title.toLowerCase()
+    // 1. Process the string first
+    String cleaned = title.toLowerCase()
         .replaceAll("[^a-z0-9\\s]", "")
-        .replaceAll("\\s+", "-")
-        .substring(0, Math.min(title.length(), 40));
+        .replaceAll("\\s+", "-");
+
+    // 2. Use the length of the 'cleaned' string for the safe substring
+    String base = cleaned.substring(0, Math.min(cleaned.length(), 40));
 
     String randomSuffix = RandomStringUtils.randomAlphanumeric(6).toLowerCase();
     String slug = base + "-" + randomSuffix;
