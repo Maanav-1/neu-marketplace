@@ -78,7 +78,7 @@ public class CleanupService {
    * Permanently delete listings that have been in DELETED status for more than 30 days
    * Runs daily at 3 AM
    */
-  @Scheduled(cron = "0 0 3 * * ?") // 3:00 AM every day
+  @Scheduled(cron = "0 0 0 1 * ?") // 3:00 AM every day
   @Transactional
   public void purgeDeletedListings() {
     LocalDateTime cutoffTime = LocalDateTime.now().minusDays(30);

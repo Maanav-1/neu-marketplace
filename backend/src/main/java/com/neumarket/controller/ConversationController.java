@@ -127,4 +127,10 @@ public class ConversationController {
         conversationService.getConversationsForListing(listingId, currentUser.getId());
     return ResponseEntity.ok(conversations);
   }
+
+  @GetMapping("/total-unread")
+  public ResponseEntity<Map<String, Integer>> getTotalUnreadCount(@CurrentUser UserPrincipal currentUser) {
+    int count = messageService.getTotalUnreadCount(currentUser.getId());
+    return ResponseEntity.ok(Map.of("totalUnread", count)); //
+  }
 }

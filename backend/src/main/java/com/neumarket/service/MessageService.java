@@ -134,4 +134,11 @@ public class MessageService {
         .map(msg -> ChatMessageResponse.fromEntity(msg, null))
         .toList();
   }
+
+
+  @Transactional(readOnly = true)
+  public int getTotalUnreadCount(Long userId) {
+    return messageRepository.countTotalUnreadMessages(userId); //
+  }
+
 }

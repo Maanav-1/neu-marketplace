@@ -1,6 +1,7 @@
 package com.neumarket.service;
 
 import com.neumarket.dto.response.SavedItemResponse;
+import com.neumarket.enums.ListingStatus;
 import com.neumarket.exception.BadRequestException;
 import com.neumarket.exception.ResourceNotFoundException;
 import com.neumarket.model.Listing;
@@ -33,6 +34,7 @@ public class SavedItemService {
     List<SavedItem> savedItems = savedItemRepository.findByUserIdOrderByCreatedAtDesc(userId);
 
     return savedItems.stream()
+        .filter(saved -> saved.getListing().getStatus() != ListingStatus.DELETED) // Filter out deleted items
         .map(SavedItemResponse::fromEntity)
         .toList();
   }

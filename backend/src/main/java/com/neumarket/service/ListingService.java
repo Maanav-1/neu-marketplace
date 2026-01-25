@@ -225,8 +225,10 @@ public class ListingService {
       throw new ForbiddenException("You can only bump your own listings");
     }
 
+    listing.setCreatedAt(LocalDateTime.now());
     listing.setExpiresAt(LocalDateTime.now().plusDays(expiryDays));
     listing.setStatus(ListingStatus.ACTIVE);
+
     Listing updated = listingRepository.save(listing);
     log.info("Listing bumped: {} by user {}", listing.getSlug(), userId);
 

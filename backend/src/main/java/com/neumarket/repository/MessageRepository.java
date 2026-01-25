@@ -30,4 +30,10 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
       "AND m.sender.id != :userId " +
       "AND m.isRead = false")
   void markMessagesAsRead(@Param("conversationId") Long conversationId, @Param("userId") Long userId);
+
+  @Query("SELECT COUNT(m) FROM Message m " +
+      "WHERE (m.conversation.buyer.id = :userId OR m.conversation.seller.id = :userId) " +
+      "AND m.sender.id != :userId " +
+      "AND m.isRead = false")
+  int countTotalUnreadMessages(@Param("userId") Long userId); //
 }
