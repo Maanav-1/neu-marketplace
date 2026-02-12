@@ -17,7 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/listings")
@@ -39,13 +38,11 @@ public class ListingController {
       @RequestParam(required = false) String search,
       @RequestParam(defaultValue = "newest") String sort,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size,
-      @CurrentUser UserPrincipal currentUser) {
+      @RequestParam(defaultValue = "20") int size) {
 
-    Long currentUserId = currentUser != null ? currentUser.getId() : null;
 
     PagedResponse<ListingSummaryResponse> response = listingService.getListings(
-        category, condition, minPrice, maxPrice, search, sort, page, size, currentUserId
+        category, condition, minPrice, maxPrice, search, sort, page, size
     );
 
     return ResponseEntity.ok(response);

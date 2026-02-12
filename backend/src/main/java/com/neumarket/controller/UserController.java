@@ -61,11 +61,9 @@ public class UserController {
    */
   @GetMapping("/{id}/listings")
   public ResponseEntity<List<ListingSummaryResponse>> getUserListings(
-      @PathVariable Long id,
-      @CurrentUser UserPrincipal currentUser) {
+      @PathVariable Long id) {
 
-    Long currentUserId = currentUser != null ? currentUser.getId() : null;
-    List<ListingSummaryResponse> listings = listingService.getListingsByUser(id, currentUserId);
+    List<ListingSummaryResponse> listings = listingService.getListingsByUser(id);
 
     return ResponseEntity.ok(listings);
   }

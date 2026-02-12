@@ -31,8 +31,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
       "AND (:condition IS NULL OR l.condition = :condition) " +
       "AND (:minPrice IS NULL OR l.price >= :minPrice) " +
       "AND (:maxPrice IS NULL OR l.price <= :maxPrice) " +
-      "AND (:search IS NULL OR LOWER(l.title) LIKE LOWER(CONCAT('%', :search, '%')) " +
-      "     OR LOWER(l.description) LIKE LOWER(CONCAT('%', :search, '%')))")
+      "AND (:search IS NULL OR l.title LIKE %:search% OR l.description LIKE %:search%)")
   Page<Listing> findWithFilters(
       @Param("status") ListingStatus status,
       @Param("category") Category category,
@@ -84,4 +83,13 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
   @Modifying
   @Query("DELETE FROM Listing l WHERE l.status = 'DELETED' AND l.updatedAt < :cutoffTime")
   int purgeOldDeletedListings(@Param("cutoffTime") LocalDateTime cutoffTime);
+
+  @Query("SELECT l FROM Listing l WHERE " +
+      "(:status IS NULL OR l.status = :status) AND " +
+      "(:search IS NULL OR l.title LIKE %:search% OR l.description LIKE %:search%)")
+  Page<Listing> findAllWithFilters(
+      @Param("status") ListingStatus status,
+      @Param("search") String search,
+      Pageable pageable
+  );
 }

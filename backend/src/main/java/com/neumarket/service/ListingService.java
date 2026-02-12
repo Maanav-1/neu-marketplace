@@ -75,8 +75,8 @@ public class ListingService {
     Listing listing = listingRepository.findBySlug(slug)
         .orElseThrow(() -> new ResourceNotFoundException("Listing", "slug", slug));
 
-    Boolean isSaved = currentUserId != null
-        && savedItemRepository.existsByUserIdAndListingId(currentUserId, listing.getId());
+    Boolean isSaved = (currentUserId != null
+        && savedItemRepository.existsByUserIdAndListingId(currentUserId, listing.getId()));
 
     return ListingResponse.fromEntity(listing, isSaved);
   }
@@ -102,8 +102,7 @@ public class ListingService {
       String search,
       String sortBy,
       int page,
-      int size,
-      Long currentUserId) {
+      int size) {
 
     Sort sort = switch (sortBy != null ? sortBy.toLowerCase() : "newest") {
       case "price_asc" -> Sort.by("price").ascending();
@@ -125,11 +124,7 @@ public class ListingService {
     );
 
     List<ListingSummaryResponse> content = listingsPage.getContent().stream()
-        .map(listing -> {
-          Boolean isSaved = currentUserId != null
-              && savedItemRepository.existsByUserIdAndListingId(currentUserId, listing.getId());
-          return ListingSummaryResponse.fromEntity(listing, isSaved);
-        })
+        .map( ListingSummaryResponse :: fromEntity)
         .toList();
 
     return PagedResponse.from(listingsPage, content);
@@ -139,7 +134,7 @@ public class ListingService {
    * Get listings by user
    */
   @Transactional(readOnly = true)
-  public List<ListingSummaryResponse> getListingsByUser(Long userId, Long currentUserId) {
+  public List<ListingSummaryResponse> getListingsByUser(Long userId) {
     if (!userRepository.existsById(userId)) {
       throw new ResourceNotFoundException("User", "id", userId);
     }
@@ -147,11 +142,7 @@ public class ListingService {
     List<Listing> listings = listingRepository.findByUserIdAndStatusNot(userId, ListingStatus.DELETED);
 
     return listings.stream()
-        .map(listing -> {
-          Boolean isSaved = currentUserId != null
-              && savedItemRepository.existsByUserIdAndListingId(currentUserId, listing.getId());
-          return ListingSummaryResponse.fromEntity(listing, isSaved);
-        })
+        .map( ListingSummaryResponse :: fromEntity)
         .toList();
   }
 

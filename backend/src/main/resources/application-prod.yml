@@ -6,6 +6,10 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+    hikari:
+      keepalive-time: 30000 # Heartbeat every 30 seconds
+      max-lifetime: 1800000 # Retire connections every 30 minutes
+
   jpa:
     database-platform: org.hibernate.dialect.MySQL8Dialect
     hibernate:

@@ -30,11 +30,10 @@ public class ListingSummaryResponse {
   private String thumbnailUrl; // First image
   private String sellerName;
   private LocalDateTime createdAt;
-  private Boolean isSaved;
   private LocalDateTime expiresAt;
 
   // Factory method to create from entity
-  public static ListingSummaryResponse fromEntity(Listing listing, Boolean isSaved) {
+  public static ListingSummaryResponse fromEntity(Listing listing) {
     String thumbnail = listing.getImages().isEmpty()
         ? null
         : listing.getImages().get(0).getImageUrl();
@@ -52,7 +51,6 @@ public class ListingSummaryResponse {
         .thumbnailUrl(thumbnail)
         .sellerName(listing.getUser().getName())
         .createdAt(listing.getCreatedAt())
-        .isSaved(isSaved)
         .expiresAt(listing.getExpiresAt())
         .build();
   }

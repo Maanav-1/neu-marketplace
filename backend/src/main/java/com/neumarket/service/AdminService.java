@@ -160,18 +160,11 @@ public class AdminService {
   public PagedResponse<ListingSummaryResponse> getAllListings(ListingStatus status, String search, int page, int size) {
     Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
 
-    Page<Listing> listingPage;
-    if (search != null && !search.isBlank()) {
-      listingPage = listingRepository.searchListings(search.trim(), pageable);
-    } else if (status != null) {
-      listingPage = listingRepository.findByStatus(status, pageable);
-    } else {
-      // FIX: Use standard findAll(pageable) instead of findAllByOrderByCreatedAtDesc
-      listingPage = listingRepository.findAll(pageable);
-    }
+    // Call a unified method that can handle BOTH status and search at once
+    Page<Listing> listingPage = listingRepository.findAllWithFilters(status, search, pageable);
 
     List<ListingSummaryResponse> content = listingPage.getContent().stream()
-        .map(listing -> ListingSummaryResponse.fromEntity(listing, false))
+        .map(ListingSummaryResponse::fromEntity)
         .toList();
 
     return PagedResponse.from(listingPage, content);

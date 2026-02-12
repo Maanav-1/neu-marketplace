@@ -21,7 +21,7 @@ public class SavedItemResponse {
   public static SavedItemResponse fromEntity(SavedItem savedItem) {
     return SavedItemResponse.builder()
         .id(savedItem.getId())
-        .listing(ListingSummaryResponse.fromEntity(savedItem.getListing(), true))
+        .listing(ListingSummaryResponse.fromEntity(savedItem.getListing()))
         .savedAt(savedItem.getCreatedAt())
         .build();
   }
