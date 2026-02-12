@@ -2,6 +2,8 @@ package com.neumarket.service;
 
 import com.azure.storage.blob.BlobClient;
 import com.azure.storage.blob.BlobContainerClient;
+import com.azure.storage.blob.models.BlobHttpHeaders;
+import com.azure.storage.blob.options.BlobParallelUploadOptions;
 import com.neumarket.dto.response.ListingResponse;
 import com.neumarket.exception.BadRequestException;
 import com.neumarket.exception.ForbiddenException;
@@ -115,24 +117,44 @@ public class ImageService {
     if (blobContainerClient != null) {
       try {
         BlobClient blobClient = blobContainerClient.getBlobClient(filename);
-        blobClient.upload(file.getInputStream(), file.getSize(), true);
+
+        // 1. Create the high-performance headers
+        BlobHttpHeaders headers = new BlobHttpHeaders()
+            .setContentType(file.getContentType())
+            .setCacheControl("public, max-age=2592000, immutable");
+
+        // 2. Use the advanced upload method to set headers in ONE request
+        blobClient.uploadWithResponse(
+            new BlobParallelUploadOptions(file.getInputStream(), file.getSize())
+                .setHeaders(headers),
+            null,
+            null
+        );
+
+        log.info("Uploaded image with optimized headers: {}", filename);
         return blobClient.getBlobUrl();
       } catch (IOException e) {
         log.error("Failed to upload image to Azure", e);
         throw new BadRequestException("Failed to upload image");
       }
     }
-
-    log.warn("Azure Blob Storage not configured. Using placeholder URL.");
     return "https://placeholder.com/images/" + filename;
   }
 
   private void deleteFromStorage(String imageUrl) {
     if (blobContainerClient != null && imageUrl.contains(containerName)) {
       try {
-        String blobName = imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
+        // Extracts the full path (e.g., "listing-23/uuid.jpg")
+        String blobName = imageUrl.substring(imageUrl.indexOf(containerName) + containerName.length() + 1);
+
         BlobClient blobClient = blobContainerClient.getBlobClient(blobName);
-        blobClient.deleteIfExists();
+        boolean deleted = blobClient.deleteIfExists();
+
+        if (deleted) {
+          log.info("Successfully deleted blob from Azure: {}", blobName);
+        } else {
+          log.warn("Blob not found in Azure during deletion: {}", blobName);
+        }
       } catch (Exception e) {
         log.error("Failed to delete image from Azure: {}", imageUrl, e);
       }
