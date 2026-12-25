@@ -58,7 +58,7 @@ public class AuthController {
   @PostMapping("/resend-code")
   public ResponseEntity<ApiResponse> resendVerificationCode(@RequestParam String email) {
     authService.resendVerificationCode(email);
-    return ResponseEntity.ok(ApiResponse.success("New verification code sent to your email."));
+    return ResponseEntity.ok(ApiResponse.success("If this email has an account waiting to be verified, a new code has been sent."));
   }
 
   /**
@@ -68,7 +68,7 @@ public class AuthController {
   @PostMapping("/forgot-password")
   public ResponseEntity<ApiResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
     authService.forgotPassword(request);
-    return ResponseEntity.ok(ApiResponse.success("Password reset code sent to your email."));
+    return ResponseEntity.ok(ApiResponse.success("If an account exists for this email, a password reset code has been sent."));
   }
 
   /**

@@ -19,6 +19,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -29,6 +31,9 @@ import java.util.UUID;
 @Slf4j
 public class AuthService {
 
+  // One message for wrong, expired and used-up codes and for unknown emails, so it reveals nothing
+  private static final String INVALID_CODE = "Invalid or expired code. Please check it or request a new one.";
+
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider tokenProvider;
@@ -36,6 +41,11 @@ public class AuthService {
 
   @Value("${app.verification-code-expiry-minutes}")
   private int verificationCodeExpiryMinutes;
+
+  @Value("${app.max-code-attempts}")
+  private int maxCodeAttempts;
+
+  private final SecureRandom secureRandom = new SecureRandom();
 
   private String unknownUserPasswordHash;
 
@@ -49,7 +59,7 @@ public class AuthService {
     String email = request.getEmail().toLowerCase().trim();
 
     // Check if the user already exists
-    Optional<User> existingUser = userRepository.findByEmail(email);
+    Optional<User> existingUser = userRepository.findByEmailForUpdate(email);
 
     if (existingUser.isPresent()) {
       User user = existingUser.get();
@@ -64,9 +74,8 @@ public class AuthService {
       user.setName(request.getName().trim());
       user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
 
-      String newCode = generateVerificationCode();
-      user.setVerificationCode(newCode);
-      user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(verificationCodeExpiryMinutes));
+      String newCode = generateCode();
+      user.startVerification(newCode, codeExpiry());
 
       userRepository.save(user);
       emailService.sendVerificationEmail(email, newCode);
@@ -76,42 +85,39 @@ public class AuthService {
     }
 
     // Original logic for completely new users
-    String verificationCode = generateVerificationCode();
+    String verificationCode = generateCode();
 
     User user = User.builder()
         .email(email)
         .passwordHash(passwordEncoder.encode(request.getPassword()))
         .name(request.getName().trim())
         .emailVerified(false)
-        .verificationCode(verificationCode)
-        .verificationCodeExpiry(LocalDateTime.now().plusMinutes(verificationCodeExpiryMinutes))
-        .role(com.neumarket.enums.Role.USER)
+        .role(Role.USER)
         .build();
+    user.startVerification(verificationCode, codeExpiry());
 
     userRepository.save(user);
     emailService.sendVerificationEmail(email, verificationCode);
     log.info("New user registered: {}", email);
   }
 
-  @Transactional
+  // noRollbackFor: the count of wrong guesses must be saved even though the request fails
+  @Transactional(noRollbackFor = BadRequestException.class)
   public AuthResponse verifyEmail(VerifyEmailRequest request) {
     String email = request.getEmail().toLowerCase().trim();
-    User user = userRepository.findByEmail(email)
-        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    User user = userRepository.findByEmailForUpdate(email)
+        .orElseThrow(() -> new BadRequestException(INVALID_CODE));
 
     if (user.getEmailVerified()) {
       throw new BadRequestException("Email already verified");
     }
-    if (!request.getCode().equals(user.getVerificationCode())) {
-      throw new BadRequestException("Invalid verification code");
-    }
-    if (LocalDateTime.now().isAfter(user.getVerificationCodeExpiry())) {
-      throw new BadRequestException("Verification code expired");
+    if (!isValidCode(request.getCode(), user.getVerificationCode(), user.getVerificationCodeExpiry())) {
+      user.recordWrongVerificationCode(maxCodeAttempts);
+      throw new BadRequestException(INVALID_CODE);
     }
 
     user.setEmailVerified(true);
-    user.setVerificationCode(null);
-    user.setVerificationCodeExpiry(null);
+    user.clearVerificationCode();
     userRepository.save(user);
 
     String token = tokenProvider.generateToken(UserPrincipal.create(user));
@@ -140,52 +146,48 @@ public class AuthService {
     return buildAuthResponse(user, token);
   }
 
+  /**
+   * Does nothing when there is no unverified account for the email. The caller is told the same
+   * thing either way, so this cannot be used to find out who has an account.
+   */
   @Transactional
   public void resendVerificationCode(String email) {
-    User user = userRepository.findByEmail(email.toLowerCase().trim())
-        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-    if (user.getEmailVerified()) {
-      throw new BadRequestException("Email already verified");
-    }
-
-    String code = generateVerificationCode();
-    user.setVerificationCode(code);
-    user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(verificationCodeExpiryMinutes));
-    userRepository.save(user);
-
-    emailService.sendVerificationEmail(user.getEmail(), code);
+    userRepository.findByEmailForUpdate(email.toLowerCase().trim())
+        .filter(user -> !user.getEmailVerified())
+        .ifPresent(user -> {
+          String code = generateCode();
+          user.startVerification(code, codeExpiry());
+          userRepository.save(user);
+          emailService.sendVerificationEmail(user.getEmail(), code);
+        });
   }
 
+  /**
+   * Does nothing when the email has no account, for the same reason as above.
+   */
   @Transactional
   public void forgotPassword(ForgotPasswordRequest request) {
-    User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
-        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-    String resetCode = generateVerificationCode();
-    user.setPasswordResetCode(resetCode);
-    user.setPasswordResetCodeExpiry(LocalDateTime.now().plusMinutes(verificationCodeExpiryMinutes));
-    userRepository.save(user);
-
-    emailService.sendPasswordResetEmail(user.getEmail(), resetCode);
+    userRepository.findByEmailForUpdate(request.getEmail().toLowerCase().trim())
+        .ifPresent(user -> {
+          String code = generateCode();
+          user.startPasswordReset(code, codeExpiry());
+          userRepository.save(user);
+          emailService.sendPasswordResetEmail(user.getEmail(), code);
+        });
   }
 
-  @Transactional
+  @Transactional(noRollbackFor = BadRequestException.class)
   public void resetPassword(ResetPasswordRequest request) {
-    User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
-        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    User user = userRepository.findByEmailForUpdate(request.getEmail().toLowerCase().trim())
+        .orElseThrow(() -> new BadRequestException(INVALID_CODE));
 
-    if (user.getPasswordResetCode() == null || !user.getPasswordResetCode().equals(request.getCode())) {
-      throw new BadRequestException("Invalid reset code");
-    }
-
-    if (LocalDateTime.now().isAfter(user.getPasswordResetCodeExpiry())) {
-      throw new BadRequestException("Reset code expired");
+    if (!isValidCode(request.getCode(), user.getPasswordResetCode(), user.getPasswordResetCodeExpiry())) {
+      user.recordWrongPasswordResetCode(maxCodeAttempts);
+      throw new BadRequestException(INVALID_CODE);
     }
 
     user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
-    user.setPasswordResetCode(null);
-    user.setPasswordResetCodeExpiry(null);
+    user.clearPasswordResetCode();
     userRepository.save(user);
   }
 
@@ -202,9 +204,20 @@ public class AuthService {
     userRepository.save(user);
   }
 
-  private String generateVerificationCode() {
-    SecureRandom random = new SecureRandom();
-    return String.valueOf(100000 + random.nextInt(900000));
+  private String generateCode() {
+    return String.valueOf(100000 + secureRandom.nextInt(900000));
+  }
+
+  private LocalDateTime codeExpiry() {
+    return LocalDateTime.now().plusMinutes(verificationCodeExpiryMinutes);
+  }
+
+  private boolean isValidCode(String submitted, String expected, LocalDateTime expiry) {
+    if (expected == null || expiry == null || LocalDateTime.now().isAfter(expiry)) {
+      return false;
+    }
+    // Takes the same time however many digits are right
+    return MessageDigest.isEqual(submitted.getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8));
   }
 
   private AuthResponse buildAuthResponse(User user, String token) {

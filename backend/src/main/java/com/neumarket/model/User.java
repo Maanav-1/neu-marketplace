@@ -54,10 +54,15 @@ public class User {
 
   private LocalDateTime verificationCodeExpiry;
 
+  // Wrong guesses at the current code. Null on accounts created before this column existed.
+  private Integer verificationAttempts;
+
   // Password reset fields
   private String passwordResetCode;
 
   private LocalDateTime passwordResetCodeExpiry;
+
+  private Integer passwordResetAttempts;
 
   @Column(nullable = false, updatable = false)
   private LocalDateTime createdAt;
@@ -82,5 +87,47 @@ public class User {
   @PreUpdate
   protected void onUpdate() {
     updatedAt = LocalDateTime.now();
+  }
+
+  // ==================== EMAILED CODES ====================
+
+  public void startVerification(String code, LocalDateTime expiry) {
+    verificationCode = code;
+    verificationCodeExpiry = expiry;
+    verificationAttempts = 0;
+  }
+
+  public void clearVerificationCode() {
+    verificationCode = null;
+    verificationCodeExpiry = null;
+    verificationAttempts = null;
+  }
+
+  /** Counts a wrong guess and throws the code away once the limit is reached. */
+  public void recordWrongVerificationCode(int maxAttempts) {
+    verificationAttempts = (verificationAttempts == null ? 0 : verificationAttempts) + 1;
+    if (verificationAttempts >= maxAttempts) {
+      clearVerificationCode();
+    }
+  }
+
+  public void startPasswordReset(String code, LocalDateTime expiry) {
+    passwordResetCode = code;
+    passwordResetCodeExpiry = expiry;
+    passwordResetAttempts = 0;
+  }
+
+  public void clearPasswordResetCode() {
+    passwordResetCode = null;
+    passwordResetCodeExpiry = null;
+    passwordResetAttempts = null;
+  }
+
+  /** Counts a wrong guess and throws the code away once the limit is reached. */
+  public void recordWrongPasswordResetCode(int maxAttempts) {
+    passwordResetAttempts = (passwordResetAttempts == null ? 0 : passwordResetAttempts) + 1;
+    if (passwordResetAttempts >= maxAttempts) {
+      clearPasswordResetCode();
+    }
   }
 }

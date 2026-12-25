@@ -2,9 +2,11 @@ package com.neumarket.repository;
 
 import com.neumarket.enums.Role;
 import com.neumarket.model.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,9 +21,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   Optional<User> findByEmail(String email);
 
+  /**
+   * Loads the user and locks the row until the transaction ends, so that codes guessed in
+   * parallel are counted one at a time.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT u FROM User u WHERE u.email = :email")
+  Optional<User> findByEmailForUpdate(@Param("email") String email);
+
   boolean existsByEmail(String email);
-
-
 
   // Admin: Search users
   @Query("SELECT u FROM User u WHERE " +
