@@ -4,26 +4,25 @@ import com.neumarket.enums.Role;
 import com.neumarket.dto.request.*;
 import com.neumarket.dto.response.AuthResponse;
 import com.neumarket.exception.BadRequestException;
+import com.neumarket.exception.ForbiddenException;
 import com.neumarket.exception.ResourceNotFoundException;
 import com.neumarket.exception.UnauthorizedException;
 import com.neumarket.model.User;
 import com.neumarket.repository.UserRepository;
 import com.neumarket.security.JwtTokenProvider;
 import com.neumarket.security.UserPrincipal;
-import java.util.Optional;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -33,11 +32,17 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider tokenProvider;
-  private final AuthenticationManager authenticationManager;
   private final EmailService emailService;
 
   @Value("${app.verification-code-expiry-minutes}")
   private int verificationCodeExpiryMinutes;
+
+  private String unknownUserPasswordHash;
+
+  @PostConstruct
+  void init() {
+    unknownUserPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+  }
 
   @Transactional
   public void signup(SignupRequest request) {
@@ -115,20 +120,23 @@ public class AuthService {
 
   public AuthResponse login(LoginRequest request) {
     String email = request.getEmail().toLowerCase().trim();
-    User user = userRepository.findByEmail(email)
-        .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
+    Optional<User> account = userRepository.findByEmail(email);
 
-    if (user.getBlocked()) {
-      throw new BadRequestException("Your account has been blocked.");
+    // Always check a hash, so an unknown email takes as long to answer as a wrong password
+    String passwordHash = account.map(User::getPasswordHash).orElse(unknownUserPasswordHash);
+    boolean passwordMatches = passwordEncoder.matches(request.getPassword(), passwordHash);
+
+    if (account.isEmpty() || !passwordMatches) {
+      throw new UnauthorizedException("Invalid email or password");
     }
 
-    Authentication authentication = authenticationManager.authenticate(
-        new UsernamePasswordAuthenticationToken(email, request.getPassword())
-    );
+    // Only someone who knows the password may learn that the account is blocked
+    User user = account.get();
+    if (user.getBlocked()) {
+      throw new ForbiddenException("Your account has been blocked.");
+    }
 
-    SecurityContextHolder.getContext().setAuthentication(authentication);
-    String token = tokenProvider.generateToken(authentication);
-
+    String token = tokenProvider.generateToken(UserPrincipal.create(user));
     return buildAuthResponse(user, token);
   }
 

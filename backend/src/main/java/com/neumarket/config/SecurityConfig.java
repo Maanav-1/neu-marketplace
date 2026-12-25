@@ -4,12 +4,12 @@ import com.neumarket.security.JwtAuthenticationEntryPoint;
 import com.neumarket.security.JwtAuthenticationFilter;
 import com.neumarket.security.oauth2.CustomOAuth2UserService;
 import com.neumarket.security.oauth2.OAuth2AuthenticationSuccessHandler;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -46,8 +46,11 @@ public class SecurityConfig {
         .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
+            // Lets the server's own error page (e.g. a 500) through instead of turning it into a 401
+            .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+            .requestMatchers("/api/auth/change-password").authenticated()
             .requestMatchers("/api/auth/**", "/oauth2/**", "/api/test/public").permitAll()
-            .requestMatchers("/api/listings/**").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/listings/**").permitAll()
             .anyRequest().authenticated()
         )
         .oauth2Login(oauth2 -> oauth2
@@ -89,9 +92,4 @@ public class SecurityConfig {
 
   @Bean
   public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
-
-  @Bean
-  public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
-    return authConfig.getAuthenticationManager();
-  }
 }

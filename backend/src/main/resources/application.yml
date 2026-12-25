@@ -7,7 +7,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 25MB
+      max-request-size: 26MB # Five 5MB photos plus the form data around them
 
   security:
     oauth2:
@@ -19,6 +19,11 @@ spring:
             scope:
               - email
               - profile
+
+server:
+  tomcat:
+    # Read the rest of a rejected upload, so the browser gets the 413 instead of a dropped connection
+    max-swallow-size: 50MB
 
 jwt:
   secret: ${JWT_SECRET}

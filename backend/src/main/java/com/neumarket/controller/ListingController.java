@@ -11,6 +11,7 @@ import com.neumarket.security.CurrentUser;
 import com.neumarket.security.UserPrincipal;
 import com.neumarket.service.ListingService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,8 +38,8 @@ public class ListingController {
       @RequestParam(required = false) BigDecimal maxPrice,
       @RequestParam(required = false) String search,
       @RequestParam(defaultValue = "newest") String sort,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "20") @Min(1) int size) {
 
 
     PagedResponse<ListingSummaryResponse> response = listingService.getListings(

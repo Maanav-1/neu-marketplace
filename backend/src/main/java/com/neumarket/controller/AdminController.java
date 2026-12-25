@@ -10,6 +10,7 @@ import com.neumarket.security.CurrentUser;
 import com.neumarket.security.UserPrincipal;
 import com.neumarket.service.AdminService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -46,8 +47,8 @@ public class AdminController {
   @GetMapping("/users")
   public ResponseEntity<PagedResponse<AdminUserResponse>> getAllUsers(
       @RequestParam(required = false) String search,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "20") @Min(1) int size) {
 
     PagedResponse<AdminUserResponse> response = adminService.getAllUsers(search, page, size);
     return ResponseEntity.ok(response);
@@ -126,8 +127,8 @@ public class AdminController {
   public ResponseEntity<PagedResponse<ListingSummaryResponse>> getAllListings(
       @RequestParam(required = false) ListingStatus status,
       @RequestParam(required = false) String search,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "20") @Min(1) int size) {
 
     PagedResponse<ListingSummaryResponse> response = adminService.getAllListings(status, search, page, size);
     return ResponseEntity.ok(response);
@@ -156,8 +157,8 @@ public class AdminController {
   public ResponseEntity<PagedResponse<ReportResponse>> getReports(
       @RequestParam(required = false) ReportStatus status,
       @RequestParam(required = false) ReportType type,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "20") @Min(1) int size) {
 
     PagedResponse<ReportResponse> response = adminService.getReports(status, type, page, size);
     return ResponseEntity.ok(response);
@@ -195,8 +196,8 @@ public class AdminController {
    */
   @GetMapping("/conversations")
   public ResponseEntity<PagedResponse<ConversationResponse>> getAllConversations(
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "20") @Min(1) int size) {
 
     PagedResponse<ConversationResponse> response = adminService.getAllConversations(page, size);
     return ResponseEntity.ok(response);
