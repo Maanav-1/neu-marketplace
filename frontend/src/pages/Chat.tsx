@@ -2,6 +2,9 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Send, ArrowLeft, Loader2 } from 'lucide-react';
 import api from '@/api/client';
+import { getErrorMessage } from '@/lib/errors';
+import { useToast } from '@/hooks/use-toast';
+import LoadError from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { ChatMessage, Conversation } from '@/types/chat';
@@ -12,6 +15,9 @@ export default function Chat() {
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const { toast } = useToast();
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
@@ -27,7 +33,7 @@ export default function Chat() {
     }
   }, []);
 
-  const fetchChatData = async () => {
+  const fetchChatData = useCallback(async () => {
     try {
       const { data: msgData } = await api.get(`/conversations/${conversationId}/messages`);
       const newHash = JSON.stringify(msgData);
@@ -55,18 +61,29 @@ export default function Chat() {
 
       const { data: convData } = await api.get(`/conversations/${conversationId}`);
       setConversation(convData);
-
-      await api.patch(`/conversations/${conversationId}/read`);
+      setError('');
     } catch (err) {
-      console.error("Polling error", err);
+      setError(getErrorMessage(err, "We couldn't load this conversation. Please try again."));
+      return;
+    } finally {
+      setLoading(false);
     }
-  };
+
+    // Not worth telling the user about: the next poll marks the messages as read again
+    await api.patch(`/conversations/${conversationId}/read`).catch(() => {});
+  }, [conversationId, scrollToBottom]);
 
   useEffect(() => {
     fetchChatData();
     const interval = setInterval(fetchChatData, 3000);
     return () => clearInterval(interval);
-  }, [conversationId]);
+  }, [fetchChatData]);
+
+  const retry = () => {
+    setLoading(true);
+    setError('');
+    fetchChatData();
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,11 +93,16 @@ export default function Chat() {
 
     try {
       await api.post(`/conversations/${conversationId}/messages`, { content: newMessage });
-      setNewMessage('');
+      // Keep anything typed while the message was on its way
+      setNewMessage((current) => (current === newMessage ? '' : current));
       await fetchChatData();
       scrollToBottom();
     } catch (err) {
-      console.error("Failed to send", err);
+      toast({
+        variant: 'destructive',
+        title: "Message not sent",
+        description: getErrorMessage(err, 'Your message is still in the box. Please try again.'),
+      });
     } finally {
       setSending(false);
     }
@@ -108,7 +130,13 @@ export default function Chat() {
       {/* Messages Area */}
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-2">
-          {messages.length === 0 && (
+          {loading && (
+            <div className="flex justify-center py-10">
+              <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
+            </div>
+          )}
+          {error && !conversation && <LoadError message={error} onRetry={retry} />}
+          {conversation && messages.length === 0 && (
             <p className="text-center text-gray-400 text-sm py-10">No messages yet. Start the conversation!</p>
           )}
           {messages.map((msg) => (
@@ -124,6 +152,13 @@ export default function Chat() {
 
         </div>
       </div>
+
+      {/* A failed poll keeps the messages on screen and says they may be out of date */}
+      {error && conversation && (
+        <p role="status" className="px-4 py-1.5 text-xs text-gray-500 bg-gray-50 border-t border-gray-200 shrink-0">
+          New messages can't be loaded right now. Trying again...
+        </p>
+      )}
 
       {/* Message Input */}
       <form onSubmit={handleSend} className="px-4 py-3 border-t border-gray-200 shrink-0 flex gap-2">

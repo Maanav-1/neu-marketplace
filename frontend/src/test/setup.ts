@@ -6,6 +6,7 @@ import { afterEach, vi } from 'vitest';
 URL.createObjectURL = vi.fn(() => 'blob:preview');
 URL.revokeObjectURL = vi.fn();
 Element.prototype.scrollTo = vi.fn();
+window.scrollTo = vi.fn();
 
 afterEach(() => {
   cleanup();
