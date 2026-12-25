@@ -4,9 +4,11 @@ import com.neumarket.enums.Category;
 import com.neumarket.enums.Condition;
 import com.neumarket.enums.ListingStatus;
 import com.neumarket.model.Listing;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -21,9 +23,14 @@ import java.util.Optional;
 public interface ListingRepository extends JpaRepository<Listing, Long> {
 
   // Deleted listings stay in the table for a while, so everything except the admin views and
-  // existing conversations should use these two instead of findById.
+  // existing conversations should use these instead of findById.
   @Query("SELECT l FROM Listing l WHERE l.id = :id AND l.status <> 'DELETED'")
   Optional<Listing> findNotDeletedById(@Param("id") Long id);
+
+  /** Also locks the row until the transaction ends. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT l FROM Listing l WHERE l.id = :id AND l.status <> 'DELETED'")
+  Optional<Listing> findNotDeletedByIdForUpdate(@Param("id") Long id);
 
   @Query("SELECT l FROM Listing l WHERE l.slug = :slug AND l.status <> 'DELETED'")
   Optional<Listing> findNotDeletedBySlug(@Param("slug") String slug);

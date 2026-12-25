@@ -1,5 +1,6 @@
 package com.neumarket.support;
 
+import com.azure.storage.blob.BlobClient;
 import com.azure.storage.blob.BlobContainerClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neumarket.enums.Category;
@@ -28,8 +29,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Base for tests that need the whole application. Everything shares one Spring context, runs
@@ -70,6 +79,24 @@ public abstract class IntegrationTest {
   void resetSharedState() {
     TABLES_CHILDREN_FIRST.forEach(table -> jdbc.update("DELETE FROM " + table));
     rateLimiter.reset();
+  }
+
+  // ==================== STORAGE ====================
+
+  /** Gives every blob a mock client, with the same kind of URL as the real one (the "/" is encoded). */
+  protected Map<String, BlobClient> fakeStorage() {
+    Map<String, BlobClient> blobs = new ConcurrentHashMap<>();
+    when(blobContainer.getBlobClient(anyString())).thenAnswer(call ->
+        blobs.computeIfAbsent(call.getArgument(0), name -> {
+          BlobClient blob = mock(BlobClient.class);
+          when(blob.getBlobUrl()).thenReturn(storageUrl(name));
+          return blob;
+        }));
+    return blobs;
+  }
+
+  protected static String storageUrl(String blobName) {
+    return "https://test.blob.core.windows.net/listings-images/" + URLEncoder.encode(blobName, StandardCharsets.UTF_8);
   }
 
   // ==================== TEST DATA ====================

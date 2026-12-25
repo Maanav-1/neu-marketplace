@@ -58,3 +58,4 @@ app:
     purge-deleted-listings-days: 30
   images:
     max-file-size-mb: 5
+    max-per-listing: 5
