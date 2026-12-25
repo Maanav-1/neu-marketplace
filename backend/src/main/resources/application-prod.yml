@@ -32,7 +32,7 @@ spring:
 # Azure Blob Storage
 azure:
   storage:
-    connection-string: "DefaultEndpointsProtocol=https;AccountName=neumarketstorage;AccountKey=REMOVED;EndpointSuffix=core.windows.net"
+    connection-string: ${AZURE_STORAGE_CONNECTION_STRING}
     container-name: ${AZURE_STORAGE_CONTAINER:listings-images}
 
 # Logging
