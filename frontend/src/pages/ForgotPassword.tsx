@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react';
 import api from '@/api/client';
-import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/errors';
+import FormAlert from '@/components/FormAlert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -10,20 +11,17 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const { toast } = useToast();
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
     try {
       await api.post('/auth/forgot-password', { email });
       setSubmitted(true);
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Request failed",
-        description: err.response?.data?.message || "Something went wrong."
-      });
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -36,10 +34,11 @@ export default function ForgotPassword() {
           <>
             <div className="text-center mb-8">
               <h1 className="text-2xl font-semibold text-black mb-1">Reset password</h1>
-              <p className="text-gray-500 text-sm">We'll send a link to your email</p>
+              <p className="text-gray-500 text-sm">We'll email you a 6-digit code</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <FormAlert>{error}</FormAlert>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-gray-700">Email</label>
                 <div className="relative">
@@ -59,7 +58,7 @@ export default function ForgotPassword() {
                 className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10"
                 disabled={loading}
               >
-                {loading ? <Loader2 className="animate-spin h-4 w-4" /> : "Send Reset Link"}
+                {loading ? <Loader2 className="animate-spin h-4 w-4" /> : "Send Reset Code"}
               </Button>
               <Link
                 to="/login"
@@ -78,9 +77,14 @@ export default function ForgotPassword() {
             </div>
             <h1 className="text-2xl font-semibold text-black">Check your email</h1>
             <p className="text-sm text-gray-500">
-              If an account exists, you'll receive a reset link.
+              If an account exists for this email, a 6-digit reset code is on its way.
             </p>
-            <Link to="/login">
+            <Link to="/reset-password" state={{ email }} className="block">
+              <Button className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10">
+                Enter reset code
+              </Button>
+            </Link>
+            <Link to="/login" className="block">
               <Button variant="outline" className="w-full border-gray-200 hover:bg-gray-50 h-10">
                 Back to login
               </Button>

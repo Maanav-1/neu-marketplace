@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import api from '@/api/client';
 import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/errors';
 
 export default function VerificationBanner() {
   const { user } = useAuthStore();
@@ -16,16 +17,16 @@ export default function VerificationBanner() {
   const handleResendCode = async () => {
     setLoading(true);
     try {
-      await api.post('/auth/resend-verification', { email: user?.email });
+      await api.post('/auth/resend-code', null, { params: { email: user?.email } });
       toast({
-        title: "Code Sent",
-        description: "A new 6-digit verification code is on its way to your inbox."
+        title: "Check your email",
+        description: "If your address still needs verifying, a new 6-digit code is on its way."
       });
-    } catch (err: any) {
+    } catch (err) {
       toast({
         variant: "destructive",
-        title: "Failed to resend",
-        description: err.response?.data?.message || "Please try again later."
+        title: "Couldn't resend the code",
+        description: getErrorMessage(err)
       });
     } finally {
       setLoading(false);

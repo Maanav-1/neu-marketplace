@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { getSignInErrorMessage } from '@/lib/errors';
 import { takeGoogleReturnPath } from '@/lib/returnPath';
 
 export default function OAuthCallback() {
@@ -22,7 +23,7 @@ export default function OAuthCallback() {
 
             if (error) {
                 setStatus('error');
-                setErrorMessage(error);
+                setErrorMessage(getSignInErrorMessage(error));
                 return;
             }
 

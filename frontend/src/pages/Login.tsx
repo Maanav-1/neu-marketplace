@@ -3,7 +3,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorMessage, getSignInErrorMessage } from '@/lib/errors';
 import { safeReturnPath, startGoogleLogin } from '@/lib/returnPath';
 import FormAlert from '@/components/FormAlert';
 import { useToast } from '@/hooks/use-toast';
@@ -25,16 +25,10 @@ export default function Login() {
   useEffect(() => {
     const error = searchParams.get('error');
     if (error) {
-      let message = 'Authentication failed. Please try again.';
-      if (error.toLowerCase().includes('blocked')) {
-        message = 'Your account has been blocked. Please contact support.';
-      } else if (error.toLowerCase().includes('disabled')) {
-        message = 'Your account has been disabled.';
-      }
       toast({
         variant: 'destructive',
         title: 'Access Denied',
-        description: message
+        description: getSignInErrorMessage(error)
       });
     }
   }, [searchParams, toast]);

@@ -33,3 +33,11 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   if (status === 429) return 'Too many attempts. Please wait a few minutes and try again.';
   return fallback;
 }
+
+/** Explains the `error` code in the address after a failed Google sign-in, without showing the code itself. */
+export function getSignInErrorMessage(code: string): string {
+  const reason = code.toLowerCase();
+  if (reason.includes('blocked')) return 'Your account has been blocked. Please contact support.';
+  if (reason.includes('disabled')) return 'Your account has been disabled.';
+  return "We couldn't complete your sign-in. Please try again.";
+}

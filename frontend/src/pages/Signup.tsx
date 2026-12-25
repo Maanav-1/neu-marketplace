@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   User,
@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { getErrorMessage } from '@/lib/errors';
 import { startGoogleLogin } from '@/lib/returnPath';
+import FormAlert from '@/components/FormAlert';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,17 +22,23 @@ import { Input } from '@/components/ui/input';
 type SignupStep = 'details' | 'verify';
 
 export default function Signup() {
-  const [step, setStep] = useState<SignupStep>('details');
+  const { user, setAuth } = useAuthStore();
+  const [searchParams] = useSearchParams();
+  // "Verify" links open this page at the code step for someone who is signed in but not verified
+  const unverifiedEmail = searchParams.get('step') === 'verify' && user && !user.emailVerified ? user.email : '';
+
+  const [step, setStep] = useState<SignupStep>(unverifiedEmail ? 'verify' : 'details');
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [error, setError] = useState('');
+  const [formData, setFormData] = useState({ name: '', email: unverifiedEmail, password: '' });
   const [verificationCode, setVerificationCode] = useState('');
 
-  const { setAuth } = useAuthStore();
   const { toast } = useToast();
   const navigate = useNavigate();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
     try {
       await api.post('/auth/signup', formData);
@@ -39,12 +47,8 @@ export default function Signup() {
         title: "Check your email",
         description: "We sent you a 6-digit verification code."
       });
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Signup failed",
-        description: err.response?.data?.message || "Something went wrong."
-      });
+    } catch (err) {
+      setError(getErrorMessage(err, "We couldn't create your account. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -52,6 +56,7 @@ export default function Signup() {
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
     try {
       const { data } = await api.post('/auth/verify', {
@@ -65,12 +70,8 @@ export default function Signup() {
         description: "Your account has been verified."
       });
       navigate('/');
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Verification failed",
-        description: "Invalid or expired code."
-      });
+    } catch (err) {
+      setError(getErrorMessage(err, "We couldn't verify that code. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -100,6 +101,7 @@ export default function Signup() {
 
               {/* Form */}
               <div className="space-y-4">
+                <FormAlert>{error}</FormAlert>
                 <form onSubmit={handleSignup} className="space-y-4">
                   {/* Name Field */}
                   <div className="space-y-1.5">
@@ -224,6 +226,7 @@ export default function Signup() {
               </div>
 
               <form onSubmit={handleVerify} className="space-y-4">
+                <FormAlert>{error}</FormAlert>
                 <Input
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -240,7 +243,10 @@ export default function Signup() {
                 </Button>
                 <button
                   type="button"
-                  onClick={() => setStep('details')}
+                  onClick={() => {
+                    setError('');
+                    setStep('details');
+                  }}
                   className="flex items-center justify-center gap-1.5 text-sm text-gray-500 hover:text-black mx-auto transition-colors"
                 >
                   <ArrowLeft size={14} /> Use a different email
