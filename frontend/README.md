@@ -57,6 +57,13 @@ npm run dev
 ```
 
 
+4. **Tests** (Vitest and React Testing Library, with the API mocked):
+```bash
+npm test
+
+```
+
+
 
 ## Project Structure
 
