@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { UserCircle, Loader2, Lock } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { getErrorMessage } from '@/lib/errors';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,7 +34,7 @@ export default function Profile() {
       setAuth(data, token);
       toast({ title: "Saved", description: "Your profile has been updated." });
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Could not save changes." });
+      toast({ variant: "destructive", title: "Couldn't save changes", description: getErrorMessage(err) });
     } finally {
       setUpdating(false);
     }
@@ -52,11 +53,11 @@ export default function Profile() {
       });
       toast({ title: "Updated", description: "Your password has been changed." });
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (err: any) {
+    } catch (err) {
       toast({
         variant: "destructive",
-        title: "Error",
-        description: err.response?.data?.message || "Check your current password."
+        title: "Couldn't change password",
+        description: getErrorMessage(err, "Check your current password and try again.")
       });
     } finally {
       setChangingPassword(false);

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import api from '@/api/client';
+import { getErrorMessage } from '@/lib/errors';
+import LoadError from '@/components/LoadError';
 import type { DashboardStats } from '@/types/admin';
 import {
   Users,
@@ -15,23 +17,32 @@ import { Button } from '@/components/ui/button';
 export default function AdminDashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchStats = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const { data } = await api.get('/admin/dashboard');
+      setStats(data);
+    } catch (err) {
+      setError(getErrorMessage(err, "We couldn't load the dashboard. Please try again."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const { data } = await api.get('/admin/dashboard');
-        setStats(data);
-      } catch (err) {
-        console.error("Failed to fetch dashboard stats", err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchStats();
-  }, []);
+  }, [fetchStats]);
 
   if (loading) return (
     <div className="py-10 text-gray-400 text-sm">Loading...</div>
+  );
+  if (error) return (
+    <div className="max-w-5xl mx-auto py-8">
+      <LoadError message={error} onRetry={fetchStats} />
+    </div>
   );
   if (!stats) return null;
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   MessageSquare,
@@ -13,9 +13,12 @@ import {
   ChevronRight,
   Shield
 } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
 import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/errors';
+import LoadError from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -38,26 +41,34 @@ export default function ListingDetail() {
 
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [currentImage, setCurrentImage] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isMessaging, setIsMessaging] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isMarkingSold, setIsMarkingSold] = useState(false);
 
-  useEffect(() => {
-    const fetchListing = async () => {
-      try {
-        const { data } = await api.get(`/listings/${slug}`);
-        setListing(data);
-      } catch (err) {
-        toast({ variant: "destructive", title: "Error", description: "Listing not found." });
+  const fetchListing = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const { data } = await api.get(`/listings/${slug}`);
+      setListing(data);
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 404) {
+        toast({ variant: "destructive", title: "Listing not found", description: "It may have been removed." });
         navigate('/');
-      } finally {
-        setLoading(false);
+        return;
       }
-    };
+      setError(getErrorMessage(err, "We couldn't load this listing. Please try again."));
+    } finally {
+      setLoading(false);
+    }
+  }, [slug, navigate, toast]);
+
+  useEffect(() => {
     fetchListing();
-  }, [slug]);
+  }, [fetchListing]);
 
   const handleToggleSave = async () => {
     if (!user) return navigate('/login');
@@ -71,7 +82,7 @@ export default function ListingDetail() {
         setListing(prev => prev ? { ...prev, isSaved: true } : null);
       }
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Action failed." });
+      toast({ variant: "destructive", title: listing?.isSaved ? "Couldn't remove from saved" : "Couldn't save", description: getErrorMessage(err) });
     } finally {
       setIsSaving(false);
     }
@@ -86,8 +97,8 @@ export default function ListingDetail() {
     try {
       const { data } = await api.post(`/conversations?listingId=${listing?.id}`);
       navigate(`/chat/${data.id}`);
-    } catch (err: any) {
-      toast({ variant: "destructive", title: "Error", description: err.response?.data?.message || "Could not start chat." });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Couldn't start chat", description: getErrorMessage(err) });
     } finally {
       setIsMessaging(false);
     }
@@ -100,7 +111,7 @@ export default function ListingDetail() {
       toast({ title: "Deleted", description: "Listing removed." });
       navigate('/my-listings');
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to delete." });
+      toast({ variant: "destructive", title: "Couldn't delete listing", description: getErrorMessage(err) });
     } finally {
       setIsDeleting(false);
     }
@@ -113,7 +124,7 @@ export default function ListingDetail() {
       toast({ title: "Deleted", description: "Listing removed by admin." });
       navigate('/');
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to delete listing." });
+      toast({ variant: "destructive", title: "Couldn't delete listing", description: getErrorMessage(err) });
     } finally {
       setIsDeleting(false);
     }
@@ -126,7 +137,7 @@ export default function ListingDetail() {
       setListing(prev => prev ? { ...prev, status: 'SOLD' } : null);
       toast({ title: "Success", description: "Item marked as sold!" });
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to update." });
+      toast({ variant: "destructive", title: "Couldn't mark as sold", description: getErrorMessage(err) });
     } finally {
       setIsMarkingSold(false);
     }
@@ -136,6 +147,14 @@ export default function ListingDetail() {
     return (
       <div className="flex justify-center py-20">
         <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-5xl mx-auto">
+        <LoadError message={error} onRetry={fetchListing} />
       </div>
     );
   }

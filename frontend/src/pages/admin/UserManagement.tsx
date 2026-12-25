@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import api from '@/api/client';
 import type { AdminUser } from '@/types/admin';
+import { getErrorMessage } from '@/lib/errors';
+import LoadError from '@/components/LoadError';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,25 +19,27 @@ export default function UserManagement() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const { toast } = useToast();
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const { data } = await api.get('/admin/users', { params: { search } });
       setUsers(data.content);
     } catch (err) {
-      console.error(err);
+      setError(getErrorMessage(err, "We couldn't load the users. Please try again."));
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
 
   useEffect(() => {
     const debounce = setTimeout(fetchUsers, 300);
     return () => clearTimeout(debounce);
-  }, [search]);
+  }, [fetchUsers]);
 
   const handleBlockUser = async (userId: number) => {
     setActionLoading(userId);
@@ -44,7 +48,7 @@ export default function UserManagement() {
       toast({ title: "Blocked", description: "User has been blocked." });
       fetchUsers();
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to block user." });
+      toast({ variant: "destructive", title: "Couldn't block user", description: getErrorMessage(err) });
     } finally {
       setActionLoading(null);
     }
@@ -57,7 +61,7 @@ export default function UserManagement() {
       toast({ title: "Unblocked", description: "User can now access the platform." });
       fetchUsers();
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to unblock user." });
+      toast({ variant: "destructive", title: "Couldn't unblock user", description: getErrorMessage(err) });
     } finally {
       setActionLoading(null);
     }
@@ -70,7 +74,7 @@ export default function UserManagement() {
       toast({ title: "Done", description: "User is now an admin." });
       fetchUsers();
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to grant admin." });
+      toast({ variant: "destructive", title: "Couldn't make user an admin", description: getErrorMessage(err) });
     } finally {
       setActionLoading(null);
     }
@@ -83,7 +87,7 @@ export default function UserManagement() {
       toast({ title: "Done", description: "Admin removed." });
       fetchUsers();
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to remove admin." });
+      toast({ variant: "destructive", title: "Couldn't remove admin", description: getErrorMessage(err) });
     } finally {
       setActionLoading(null);
     }
@@ -110,10 +114,11 @@ export default function UserManagement() {
             <Loader2 className="animate-spin text-gray-400" />
           </div>
         )}
-        {!loading && users.length === 0 && (
+        {!loading && error && <LoadError message={error} onRetry={fetchUsers} />}
+        {!loading && !error && users.length === 0 && (
           <p className="text-center text-gray-400 py-10 text-sm">No users found.</p>
         )}
-        {!loading && users.length > 0 && (
+        {!loading && !error && users.length > 0 && (
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>

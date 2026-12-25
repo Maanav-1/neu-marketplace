@@ -1,19 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '@/api/client';
+import { getErrorMessage } from '@/lib/errors';
+import LoadError from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
-import { Trash2, ShieldBan, CheckCircle, ExternalLink, AlertTriangle } from 'lucide-react';
+import { Trash2, ShieldBan, CheckCircle, ExternalLink, AlertTriangle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function ReportManagement() {
   const [reports, setReports] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const { toast } = useToast();
 
-  const fetchReports = async () => {
-    const { data } = await api.get('/admin/reports');
-    setReports(data.content);
-  };
+  const fetchReports = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const { data } = await api.get('/admin/reports');
+      setReports(data.content);
+    } catch (err) {
+      setError(getErrorMessage(err, "We couldn't load the reports. Please try again."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  useEffect(() => { fetchReports(); }, []);
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports]);
 
   const handleAction = async (reportId: number, action: 'RESOLVE' | 'DELETE_LISTING' | 'BLOCK_USER') => {
     try {
@@ -21,7 +35,7 @@ export default function ReportManagement() {
       toast({ title: "Done", description: "Report has been handled." });
       fetchReports();
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Action failed." });
+      toast({ variant: "destructive", title: "Couldn't update report", description: getErrorMessage(err) });
     }
   };
 
@@ -29,7 +43,13 @@ export default function ReportManagement() {
     <div className="max-w-4xl mx-auto py-8 space-y-6">
       <h1 className="text-2xl font-semibold text-black">Reports</h1>
 
-      {reports.length === 0 ? (
+      {loading ? (
+        <div className="flex justify-center py-20">
+          <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
+        </div>
+      ) : error ? (
+        <LoadError message={error} onRetry={fetchReports} />
+      ) : reports.length === 0 ? (
         <div className="text-center py-16 border border-dashed border-gray-200 rounded-lg">
           <CheckCircle className="h-10 w-10 text-gray-300 mx-auto mb-3" />
           <p className="text-gray-600 font-medium">No pending reports</p>

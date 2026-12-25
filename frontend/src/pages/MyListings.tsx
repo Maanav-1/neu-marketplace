@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, Loader2, RefreshCw, CheckCircle2, Plus } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
 import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import {
     AlertDialog,
@@ -17,6 +18,7 @@ import {
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import ListingCard from '@/components/ListingCard';
+import LoadError from '@/components/LoadError';
 import type { Listing } from '@/types';
 
 export default function MyListings() {
@@ -25,25 +27,27 @@ export default function MyListings() {
 
     const [myListings, setMyListings] = useState<Listing[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [bumpingId, setBumpingId] = useState<number | null>(null);
     const [markingSoldId, setMarkingSoldId] = useState<number | null>(null);
 
-    const fetchListings = async () => {
+    const fetchListings = useCallback(async () => {
         if (!user) return;
         try {
             setLoading(true);
+            setError('');
             const { data } = await api.get(`/users/${user.id}/listings`);
             setMyListings(data);
         } catch (err) {
-            console.error("Failed to fetch listings", err);
+            setError(getErrorMessage(err, "We couldn't load your listings. Please try again."));
         } finally {
             setLoading(false);
         }
-    };
+    }, [user]);
 
     useEffect(() => {
         fetchListings();
-    }, [user]);
+    }, [fetchListings]);
 
     const handleMarkAsSold = async (listingId: number) => {
         setMarkingSoldId(listingId);
@@ -52,7 +56,7 @@ export default function MyListings() {
             toast({ title: "Done", description: "Item marked as sold." });
             fetchListings();
         } catch (err) {
-            toast({ variant: "destructive", title: "Error", description: "Could not update." });
+            toast({ variant: "destructive", title: "Couldn't mark as sold", description: getErrorMessage(err) });
         } finally {
             setMarkingSoldId(null);
         }
@@ -65,7 +69,7 @@ export default function MyListings() {
             toast({ title: "Renewed successfully!", description: "Your post is now 'new' again and expires in 10 years." });
             fetchListings();
         } catch (err) {
-            toast({ variant: "destructive", title: "Error", description: "Could not renew." });
+            toast({ variant: "destructive", title: "Couldn't renew", description: getErrorMessage(err) });
         } finally {
             setBumpingId(null);
         }
@@ -78,7 +82,7 @@ export default function MyListings() {
             <div className="flex items-center justify-between mb-8">
                 <div>
                     <h1 className="text-2xl font-semibold text-black">Your Listings</h1>
-                    <p className="text-gray-500 text-sm mt-0.5">{myListings.length} items</p>
+                    {!error && <p className="text-gray-500 text-sm mt-0.5">{myListings.length} items</p>}
                 </div>
                 <Link to="/create">
                     <Button className="bg-black hover:bg-gray-800 text-white h-9 text-sm">
@@ -91,6 +95,8 @@ export default function MyListings() {
                 <div className="flex justify-center py-20">
                     <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
                 </div>
+            ) : error ? (
+                <LoadError message={error} onRetry={fetchListings} />
             ) : myListings.length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                     {myListings.map(item => (

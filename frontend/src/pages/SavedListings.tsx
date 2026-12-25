@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Heart, Loader2 } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { getErrorMessage } from '@/lib/errors';
 import ListingCard from '@/components/ListingCard';
+import LoadError from '@/components/LoadError';
 import type { SavedItem } from '@/types';
 
 export default function SavedListings() {
@@ -10,22 +12,25 @@ export default function SavedListings() {
 
     const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    const fetchSaved = useCallback(async () => {
+        if (!user) return;
+        try {
+            setLoading(true);
+            setError('');
+            const { data } = await api.get('/saved');
+            setSavedItems(data);
+        } catch (err) {
+            setError(getErrorMessage(err, "We couldn't load your saved items. Please try again."));
+        } finally {
+            setLoading(false);
+        }
+    }, [user]);
 
     useEffect(() => {
-        const fetchSaved = async () => {
-            if (!user) return;
-            try {
-                setLoading(true);
-                const { data } = await api.get('/saved');
-                setSavedItems(data);
-            } catch (err) {
-                console.error("Failed to fetch saved items", err);
-            } finally {
-                setLoading(false);
-            }
-        };
         fetchSaved();
-    }, [user]);
+    }, [fetchSaved]);
 
     if (!user) return null;
 
@@ -33,13 +38,15 @@ export default function SavedListings() {
         <div className="max-w-5xl mx-auto py-8">
             <div className="mb-8">
                 <h1 className="text-2xl font-semibold text-black">Saved Items</h1>
-                <p className="text-gray-500 text-sm mt-0.5">{savedItems.length} items</p>
+                {!error && <p className="text-gray-500 text-sm mt-0.5">{savedItems.length} items</p>}
             </div>
 
             {loading ? (
                 <div className="flex justify-center py-20">
                     <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
                 </div>
+            ) : error ? (
+                <LoadError message={error} onRetry={fetchSaved} />
             ) : savedItems.length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                     {savedItems.map(save => <ListingCard key={save.id} item={save.listing} />)}

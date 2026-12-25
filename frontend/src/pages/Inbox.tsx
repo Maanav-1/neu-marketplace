@@ -1,26 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '@/api/client';
+import { getErrorMessage } from '@/lib/errors';
+import LoadError from '@/components/LoadError';
 import { MessageSquareOff, User } from 'lucide-react';
 import type { Conversation } from '@/types/chat';
 
 export default function Inbox() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchInbox = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const { data } = await api.get('/conversations');
+      setConversations(data);
+    } catch (err) {
+      setError(getErrorMessage(err, "We couldn't load your messages. Please try again."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchInbox = async () => {
-      try {
-        const { data } = await api.get('/conversations');
-        setConversations(data);
-      } catch (err) {
-        console.error("Failed to fetch inbox", err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchInbox();
-  }, []);
+  }, [fetchInbox]);
 
   if (loading) return (
     <div className="max-w-2xl mx-auto py-10">
@@ -37,7 +43,9 @@ export default function Inbox() {
     <div className="max-w-2xl mx-auto py-10">
       <h1 className="text-2xl font-semibold text-black mb-6">Messages</h1>
 
-      {conversations.length === 0 ? (
+      {error ? (
+        <LoadError message={error} onRetry={fetchInbox} />
+      ) : conversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 border border-dashed border-gray-200 rounded-lg">
           <MessageSquareOff className="h-10 w-10 mb-3 text-gray-300" />
           <p className="font-medium text-gray-600">No conversations</p>

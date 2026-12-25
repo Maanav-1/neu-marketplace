@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import api from '@/api/client';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, PackageSearch, Loader2, Plus, ArrowRight } from 'lucide-react';
+import { getErrorMessage } from '@/lib/errors';
+import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
+import LoadError from '@/components/LoadError';
 import CategorySidebar from '@/components/CategorySidebar';
 import FilterBar from '@/components/FilterBar';
 import Footer from '../components/Footer';
@@ -20,6 +23,9 @@ export default function Home() {
   const [category, setCategory] = useState<Category | 'ALL'>('ALL');
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
+  const { toast } = useToast();
+  const latestRequest = useRef(0);
 
   const [page, setPage] = useState(0);
   const [isLastPage, setIsLastPage] = useState(false);
@@ -30,9 +36,16 @@ export default function Home() {
     condition: 'ALL' as Condition | 'ALL'
   });
 
-  const fetchListings = async (pageNum: number, isNewSearch: boolean = false) => {
+  const fetchListings = useCallback(async (pageNum: number) => {
+    const isNewSearch = pageNum === 0;
+    // Replies can arrive out of order while the filters change, so only the latest one counts
+    const requestId = ++latestRequest.current;
+    const isOutdated = () => requestId !== latestRequest.current;
+
     try {
-      pageNum === 0 ? setLoading(true) : setLoadingMore(true);
+      setLoading(isNewSearch);
+      setLoadingMore(!isNewSearch);
+      if (isNewSearch) setError('');
 
       const params: any = {
         search: search.trim(),
@@ -54,6 +67,8 @@ export default function Home() {
       // The backend returns a PagedResponse object
       const { data } = await api.get<PagedResponse<Listing>>('/listings', { params });
 
+      if (isOutdated()) return;
+
       // We access data.content because of the backend PagedResponse DTO structure
       if (isNewSearch) {
         setListings(data.content || []);
@@ -61,31 +76,29 @@ export default function Home() {
         setListings(prev => [...prev, ...(data.content || [])]);
       }
 
+      setPage(pageNum);
       setIsLastPage(data.last);
     } catch (err) {
-      console.error("Failed to fetch listings:", err);
-      // Ensure state isn't left undefined on error
-      if (isNewSearch) setListings([]);
+      if (isOutdated()) return;
+      const message = getErrorMessage(err, "We couldn't load the listings. Please try again.");
+      if (isNewSearch) {
+        setError(message);
+      } else {
+        // Keep what is already on screen; "Load More" asks for the same page again
+        toast({ variant: 'destructive', title: "Couldn't load more", description: message });
+      }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (!isOutdated()) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
-  };
+  }, [category, search, filters, toast]);
 
   useEffect(() => {
-    setPage(0);
-    const delayDebounceFn = setTimeout(() => {
-      fetchListings(0, true);
-    }, 400);
-
+    const delayDebounceFn = setTimeout(() => fetchListings(0), 400);
     return () => clearTimeout(delayDebounceFn);
-  }, [category, search, filters]);
-
-  const handleLoadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchListings(nextPage, false);
-  };
+  }, [fetchListings]);
 
   return (
     <div className="flex h-[calc(100vh-56px)] overflow-hidden">
@@ -140,10 +153,12 @@ export default function Home() {
                 <p className="text-gray-500 text-xs mt-0.5">Results for "{search}"</p>
               )}
             </div>
-            <span className="text-xs text-gray-400">
-              {/* Optional chaining safely handles the pre-fetch state */}
-              {listings?.length || 0} items
-            </span>
+            {!error && (
+              <span className="text-xs text-gray-400">
+                {/* Optional chaining safely handles the pre-fetch state */}
+                {listings?.length || 0} items
+              </span>
+            )}
           </div>
 
           {/* Listings Grid */}
@@ -158,6 +173,8 @@ export default function Home() {
                   </div>
                 ))}
               </div>
+            ) : error ? (
+              <LoadError message={error} onRetry={() => fetchListings(0)} />
             ) : listings?.length > 0 ? (
               <div className="space-y-8">
                 <motion.div
@@ -174,7 +191,7 @@ export default function Home() {
                 {!isLastPage && (
                   <div className="flex justify-center pt-4">
                     <Button
-                      onClick={handleLoadMore}
+                      onClick={() => fetchListings(page + 1)}
                       disabled={loadingMore}
                       variant="outline"
                       className="h-9 px-6 text-sm border-gray-200 hover:border-gray-400 hover:bg-gray-50"
