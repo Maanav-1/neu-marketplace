@@ -25,3 +25,10 @@ export const testListing: Listing = {
   expiresAt: '2036-01-01T00:00:00',
   isSaved: false,
 };
+
+/** A file of the given size, without allocating the memory for it. */
+export function photoFile(name: string, type = 'image/jpeg', size = 1000) {
+  const file = new File(['photo'], name, { type });
+  Object.defineProperty(file, 'size', { value: size });
+  return file;
+}

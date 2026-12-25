@@ -1,8 +1,14 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { X, Loader2, ImagePlus } from 'lucide-react';
+import { isAxiosError } from 'axios';
+import { Link, useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import api from '@/api/client';
+import { uploadPhotos } from '@/api/listings';
+import { useAuthStore } from '@/store/authStore';
+import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/errors';
+import FormAlert from '@/components/FormAlert';
+import PhotoPicker from '@/components/PhotoPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -12,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { Listing } from '@/types';
 import type { Category, Condition, ListingRequest } from '@/types/listing';
 
 const CATEGORIES: { value: Category; label: string }[] = [
@@ -35,8 +42,14 @@ const CONDITIONS: { value: Condition; label: string }[] = [
 
 export default function CreateListing() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [images, setImages] = useState<File[]>([]);
+  const { user } = useAuthStore();
+  const { toast } = useToast();
+  /** Stays true after a success, so nothing can be sent twice while the next page opens. */
+  const [saving, setSaving] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
+  /** Set once the listing exists but its photos failed to upload. */
+  const [postedListing, setPostedListing] = useState<Listing | null>(null);
+  const [photoError, setPhotoError] = useState('');
   const [formData, setFormData] = useState<ListingRequest>({
     title: '',
     description: '',
@@ -45,85 +58,97 @@ export default function CreateListing() {
     condition: 'NEW',
   });
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const newFiles = Array.from(e.target.files);
-      if (images.length + newFiles.length > 5) {
-        alert("Maximum 5 images allowed per listing.");
-        return;
-      }
-      setImages((prev) => [...prev, ...newFiles]);
+  /** Uploads the photos of a listing that has been posted, then opens it. */
+  const uploadPhotosAndOpen = async (listing: Listing) => {
+    try {
+      if (photos.length > 0) await uploadPhotos(listing.id, photos);
+      navigate(`/listings/${listing.slug}`);
+    } catch (err) {
+      // From here on the page only offers to upload the photos, so the listing can't be posted twice
+      setPostedListing(listing);
+      setPhotoError(getErrorMessage(err, 'Something went wrong while uploading. Please try again.'));
+      setSaving(false);
     }
-  };
-
-  const removeImage = (index: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    if (saving) return;
+    setSaving(true);
 
     try {
-      const { data: listing } = await api.post('/listings', formData);
-
-      if (images.length > 0) {
-        const imageFormData = new FormData();
-        images.forEach((file) => imageFormData.append('files', file));
-        await api.post(`/listings/${listing.id}/images`, imageFormData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-      }
-
-      navigate(`/listings/${listing.slug}`);
-    } catch (error) {
-      console.error("Failed to create listing:", error);
-    } finally {
-      setLoading(false);
+      const { data: listing } = await api.post<Listing>('/listings', formData);
+      await uploadPhotosAndOpen(listing);
+    } catch (err) {
+      const noReply = isAxiosError(err) && !err.response;
+      toast({
+        variant: 'destructive',
+        title: "Couldn't publish your listing",
+        description: noReply
+          ? 'We lost contact with the server. Check My Listings before trying again, in case it was posted.'
+          : getErrorMessage(err),
+      });
+      setSaving(false);
     }
   };
+
+  const handleRetryPhotos = async () => {
+    if (!postedListing || saving) return;
+    setSaving(true);
+    setPhotoError('');
+    await uploadPhotosAndOpen(postedListing);
+  };
+
+  if (!user?.emailVerified) {
+    return (
+      <div className="max-w-2xl mx-auto py-8">
+        <h1 className="text-2xl font-semibold text-black mb-2">Verify your email first</h1>
+        <p className="text-sm text-gray-500 mb-6">You need a verified email address before you can post a listing.</p>
+        <Link to="/signup?step=verify">
+          <Button className="bg-black hover:bg-gray-800 text-white font-medium h-10">Verify email</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  if (postedListing) {
+    return (
+      <div className="max-w-2xl mx-auto py-8 space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-black mb-2">Your listing is posted, but the photos didn't upload</h1>
+          <p className="text-sm text-gray-500">
+            "{postedListing.title}" is live. You can try the photos again, or add them later from the edit page.
+          </p>
+        </div>
+        <FormAlert>{photoError}</FormAlert>
+        <PhotoPicker photos={photos} onChange={setPhotos} disabled={saving} />
+        <div className="flex gap-2">
+          <Button
+            onClick={handleRetryPhotos}
+            disabled={saving || photos.length === 0}
+            className="flex-1 h-10 bg-black hover:bg-gray-800 text-white font-medium"
+          >
+            {saving ? <Loader2 className="animate-spin" /> : 'Try photos again'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate(`/listings/${postedListing.slug}`)}
+            disabled={saving}
+            className="flex-1 h-10 border-gray-200 hover:bg-gray-50"
+          >
+            Continue to listing
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto py-8">
       <h1 className="text-2xl font-semibold text-black mb-8">Create listing</h1>
 
       <form onSubmit={handleSubmit} className="space-y-8">
-        {/* Image Upload Zone */}
-        <div className="space-y-3">
-          <label className="text-sm font-medium text-gray-700">
-            Photos <span className="text-gray-400 font-normal">(up to 5)</span>
-          </label>
-          <div className="grid grid-cols-5 gap-3">
-            <AnimatePresence>
-              {images.map((file, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.9, opacity: 0 }}
-                  className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 bg-gray-100"
-                >
-                  <img src={URL.createObjectURL(file)} className="object-cover w-full h-full" alt="preview" />
-                  <button
-                    type="button"
-                    onClick={() => removeImage(i)}
-                    className="absolute top-1.5 right-1.5 p-1 bg-white/90 rounded-full hover:bg-white transition-colors"
-                  >
-                    <X size={12} className="text-gray-600" />
-                  </button>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-
-            {images.length < 5 && (
-              <label className="aspect-square flex flex-col items-center justify-center border border-dashed border-gray-300 rounded-lg hover:border-gray-400 hover:bg-gray-50 cursor-pointer transition-all">
-                <ImagePlus className="text-gray-400 mb-1" size={20} />
-                <span className="text-xs text-gray-500">Add</span>
-                <input type="file" multiple className="hidden" onChange={handleImageChange} accept="image/*" />
-              </label>
-            )}
-          </div>
-        </div>
+        <PhotoPicker photos={photos} onChange={setPhotos} disabled={saving} />
 
         {/* Title & Price */}
         <div className="grid grid-cols-4 gap-4">
@@ -143,6 +168,8 @@ export default function CreateListing() {
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
               <Input
                 type="number"
+                min="0"
+                step="0.01"
                 placeholder="0"
                 className="bg-white border-gray-200 h-10 pl-7 focus:border-gray-400 focus:ring-0"
                 value={formData.price}
@@ -205,10 +232,10 @@ export default function CreateListing() {
 
         <Button
           type="submit"
-          disabled={loading}
+          disabled={saving}
           className="w-full h-10 bg-black hover:bg-gray-800 text-white font-medium"
         >
-          {loading ? <Loader2 className="animate-spin" /> : "Publish Listing"}
+          {saving ? <Loader2 className="animate-spin" /> : "Publish Listing"}
         </Button>
       </form>
     </div>
