@@ -1,19 +1,17 @@
 package com.neumarket.security;
 
-import com.neumarket.enums.Role;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.Date;
+import java.util.Optional;
 
 @Component
 @Slf4j
@@ -57,35 +55,14 @@ public class JwtTokenProvider {
   }
 
   /**
-   * Reconstructs UserPrincipal from token claims - NO DATABASE HIT
+   * Checks the signature and expiry. Returns the claims, or empty if the token is not valid.
    */
-  public UserPrincipal getUserPrincipalFromToken(String token) {
-    Claims claims = Jwts.parser()
-        .verifyWith(key)
-        .build()
-        .parseSignedClaims(token)
-        .getPayload();
-
-    Role role = Role.valueOf(claims.get("role", String.class));
-
-    return UserPrincipal.builder()
-        .id(Long.parseLong(claims.getSubject()))
-        .email(claims.get("email", String.class))
-        .name(claims.get("name", String.class))
-        .role(role)
-        .emailVerified(claims.get("verified", Boolean.class))
-        .authorities(Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role.name())))
-        .blocked(false)
-        .build();
-  }
-
-  public boolean validateToken(String token) {
+  public Optional<Claims> parseToken(String token) {
     try {
-      Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
-      return true;
+      return Optional.of(Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload());
     } catch (JwtException | IllegalArgumentException ex) {
       log.debug("JWT validation failed: {}", ex.getMessage());
-      return false;
+      return Optional.empty();
     }
   }
 

@@ -73,6 +73,8 @@ public class AuthService {
       // This handles cases where they might have entered a wrong name or password first
       user.setName(request.getName().trim());
       user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+      // The earlier signup may have been someone else using this person's email
+      user.revokeIssuedTokens();
 
       String newCode = generateCode();
       user.startVerification(newCode, codeExpiry());
@@ -188,6 +190,7 @@ public class AuthService {
 
     user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
     user.clearPasswordResetCode();
+    user.revokeIssuedTokens();
     userRepository.save(user);
   }
 

@@ -4,6 +4,7 @@ import com.neumarket.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,6 +65,9 @@ public class User {
 
   private Integer passwordResetAttempts;
 
+  // Tokens issued before this moment are refused. Null means no token has been revoked.
+  private LocalDateTime credentialsChangedAt;
+
   @Column(nullable = false, updatable = false)
   private LocalDateTime createdAt;
 
@@ -87,6 +91,14 @@ public class User {
   @PreUpdate
   protected void onUpdate() {
     updatedAt = LocalDateTime.now();
+  }
+
+  /**
+   * Logs the user out everywhere. Rounded down to the second because that is as precise as a
+   * token's issue time, so a token issued straight after this call is still accepted.
+   */
+  public void revokeIssuedTokens() {
+    credentialsChangedAt = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
   }
 
   // ==================== EMAILED CODES ====================

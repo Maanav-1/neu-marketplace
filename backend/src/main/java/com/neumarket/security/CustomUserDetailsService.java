@@ -9,6 +9,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
@@ -25,10 +27,7 @@ public class CustomUserDetailsService implements UserDetailsService {
   }
 
   @Transactional(readOnly = true)
-  public UserDetails loadUserById(Long id) {
-    User user = userRepository.findById(id)
-        .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
-
-    return UserPrincipal.create(user);
+  public Optional<UserPrincipal> findById(Long id) {
+    return userRepository.findById(id).map(UserPrincipal::create);
   }
 }

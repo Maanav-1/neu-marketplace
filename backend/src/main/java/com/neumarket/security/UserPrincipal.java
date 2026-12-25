@@ -11,6 +11,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -27,6 +30,7 @@ public class UserPrincipal implements UserDetails, OAuth2User {
   private String name;
   private Boolean emailVerified;
   private Boolean blocked;
+  private LocalDateTime credentialsChangedAt;
   private Role role;
   private Collection<? extends GrantedAuthority> authorities;
   private Map<String, Object> attributes;
@@ -44,10 +48,17 @@ public class UserPrincipal implements UserDetails, OAuth2User {
         .name(user.getName())
         .emailVerified(user.getEmailVerified())
         .blocked(user.getBlocked())
+        .credentialsChangedAt(user.getCredentialsChangedAt())
         .role(user.getRole())
         .authorities(Collections.singletonList(new SimpleGrantedAuthority(roleAuthority)))
         .attributes(attributes)
         .build();
+  }
+
+  /** Whether a token issued at the given time has been revoked by a later credentials change. */
+  public boolean hasRevokedTokenIssuedAt(Instant issuedAt) {
+    return credentialsChangedAt != null
+        && issuedAt.isBefore(credentialsChangedAt.atZone(ZoneId.systemDefault()).toInstant());
   }
 
   @Override
