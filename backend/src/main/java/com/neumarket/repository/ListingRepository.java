@@ -20,7 +20,13 @@ import java.util.Optional;
 @Repository
 public interface ListingRepository extends JpaRepository<Listing, Long> {
 
-  Optional<Listing> findBySlug(String slug);
+  // Deleted listings stay in the table for a while, so everything except the admin views and
+  // existing conversations should use these two instead of findById.
+  @Query("SELECT l FROM Listing l WHERE l.id = :id AND l.status <> 'DELETED'")
+  Optional<Listing> findNotDeletedById(@Param("id") Long id);
+
+  @Query("SELECT l FROM Listing l WHERE l.slug = :slug AND l.status <> 'DELETED'")
+  Optional<Listing> findNotDeletedBySlug(@Param("slug") String slug);
 
   boolean existsBySlug(String slug);
 

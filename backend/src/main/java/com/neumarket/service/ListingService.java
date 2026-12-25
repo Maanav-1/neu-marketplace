@@ -7,6 +7,7 @@ import com.neumarket.dto.response.PagedResponse;
 import com.neumarket.enums.Category;
 import com.neumarket.enums.Condition;
 import com.neumarket.enums.ListingStatus;
+import com.neumarket.exception.BadRequestException;
 import com.neumarket.exception.ForbiddenException;
 import com.neumarket.exception.ResourceNotFoundException;
 import com.neumarket.model.Listing;
@@ -72,22 +73,13 @@ public class ListingService {
    */
   @Transactional(readOnly = true)
   public ListingResponse getListingBySlug(String slug, Long currentUserId) {
-    Listing listing = listingRepository.findBySlug(slug)
+    Listing listing = listingRepository.findNotDeletedBySlug(slug)
         .orElseThrow(() -> new ResourceNotFoundException("Listing", "slug", slug));
 
     Boolean isSaved = (currentUserId != null
         && savedItemRepository.existsByUserIdAndListingId(currentUserId, listing.getId()));
 
     return ListingResponse.fromEntity(listing, isSaved);
-  }
-
-  /**
-   * Get listing by ID (internal use)
-   */
-  @Transactional(readOnly = true)
-  public Listing getListingById(Long id) {
-    return listingRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", id));
   }
 
   /**
@@ -151,7 +143,7 @@ public class ListingService {
    */
   @Transactional
   public ListingResponse updateListing(Long listingId, ListingRequest request, Long userId) {
-    Listing listing = getListingById(listingId);
+    Listing listing = findListing(listingId);
 
     if (!listing.getUser().getId().equals(userId)) {
       throw new ForbiddenException("You can only edit your own listings");
@@ -175,7 +167,7 @@ public class ListingService {
    */
   @Transactional
   public void deleteListing(Long listingId, Long userId) {
-    Listing listing = getListingById(listingId);
+    Listing listing = findListing(listingId);
 
     if (!listing.getUser().getId().equals(userId)) {
       throw new ForbiddenException("You can only delete your own listings");
@@ -191,7 +183,7 @@ public class ListingService {
    */
   @Transactional
   public ListingResponse markAsSold(Long listingId, Long userId) {
-    Listing listing = getListingById(listingId);
+    Listing listing = findListing(listingId);
 
     if (!listing.getUser().getId().equals(userId)) {
       throw new ForbiddenException("You can only update your own listings");
@@ -210,10 +202,14 @@ public class ListingService {
    */
   @Transactional
   public ListingResponse bumpListing(Long listingId, Long userId) {
-    Listing listing = getListingById(listingId);
+    Listing listing = findListing(listingId);
 
     if (!listing.getUser().getId().equals(userId)) {
       throw new ForbiddenException("You can only bump your own listings");
+    }
+
+    if (listing.getStatus() == ListingStatus.SOLD) {
+      throw new BadRequestException("A sold listing cannot be bumped");
     }
 
     listing.setCreatedAt(LocalDateTime.now());
@@ -225,6 +221,12 @@ public class ListingService {
 
     Boolean isSaved = savedItemRepository.existsByUserIdAndListingId(userId, listing.getId());
     return ListingResponse.fromEntity(updated, isSaved);
+  }
+
+  /** A deleted listing counts as not found. */
+  private Listing findListing(Long id) {
+    return listingRepository.findNotDeletedById(id)
+        .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", id));
   }
 
   private String generateSlug(String title) {

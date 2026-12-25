@@ -5,6 +5,7 @@ import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.models.BlobHttpHeaders;
 import com.azure.storage.blob.options.BlobParallelUploadOptions;
 import com.neumarket.dto.response.ListingResponse;
+import com.neumarket.enums.ListingStatus;
 import com.neumarket.exception.BadRequestException;
 import com.neumarket.exception.ForbiddenException;
 import com.neumarket.exception.ResourceNotFoundException;
@@ -49,7 +50,7 @@ public class ImageService {
 
   @Transactional
   public List<ListingResponse.ImageResponse> uploadImages(Long listingId, List<MultipartFile> files, Long userId) {
-    Listing listing = listingRepository.findById(listingId)
+    Listing listing = listingRepository.findNotDeletedById(listingId)
         .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
 
     if (!listing.getUser().getId().equals(userId)) {
@@ -84,6 +85,7 @@ public class ImageService {
   @Transactional
   public void deleteImage(Long imageId, Long userId) {
     ListingImage image = listingImageRepository.findById(imageId)
+        .filter(img -> img.getListing().getStatus() != ListingStatus.DELETED)
         .orElseThrow(() -> new ResourceNotFoundException("Image", "id", imageId));
 
     if (!image.getListing().getUser().getId().equals(userId)) {

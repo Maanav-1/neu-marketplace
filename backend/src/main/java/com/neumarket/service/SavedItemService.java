@@ -45,7 +45,7 @@ public class SavedItemService {
   @Transactional
   public SavedItemResponse saveListing(Long listingId, Long userId) {
     // Check if listing exists
-    Listing listing = listingRepository.findById(listingId)
+    Listing listing = listingRepository.findNotDeletedById(listingId)
         .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
 
     // Can't save your own listing

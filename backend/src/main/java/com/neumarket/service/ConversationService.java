@@ -59,21 +59,21 @@ public class ConversationService {
       throw new BadRequestException("Please verify your email before chatting with sellers.");
     }
 
-    Listing listing = listingRepository.findById(listingId)
-        .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
-
-    // Can't message yourself
-    if (listing.getUser().getId().equals(buyerId)) {
-      throw new BadRequestException("You cannot start a conversation on your own listing");
-    }
-
-    // Check if conversation already exists
+    // Check for an existing conversation first: it stays open even if the listing was deleted
     Optional<Conversation> existing = conversationRepository.findByListingIdAndBuyerId(listingId, buyerId);
 
     if (existing.isPresent()) {
       Conversation conv = existing.get();
       int unreadCount = messageRepository.countUnreadMessages(conv.getId(), buyerId);
       return ConversationResponse.fromEntity(conv, buyerId, unreadCount);
+    }
+
+    Listing listing = listingRepository.findNotDeletedById(listingId)
+        .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
+
+    // Can't message yourself
+    if (listing.getUser().getId().equals(buyerId)) {
+      throw new BadRequestException("You cannot start a conversation on your own listing");
     }
 
     Conversation conversation = Conversation.builder()
