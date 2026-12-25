@@ -1,0 +1,127 @@
+package com.neumarket.support;
+
+import com.azure.storage.blob.BlobContainerClient;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.neumarket.enums.Category;
+import com.neumarket.enums.Condition;
+import com.neumarket.enums.ListingStatus;
+import com.neumarket.enums.Role;
+import com.neumarket.model.Listing;
+import com.neumarket.model.User;
+import com.neumarket.repository.ListingRepository;
+import com.neumarket.repository.UserRepository;
+import com.neumarket.security.JwtTokenProvider;
+import com.neumarket.security.UserPrincipal;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Base for tests that need the whole application. Everything shares one Spring context, runs
+ * against in-memory H2, and has email and Azure Storage replaced with mocks. Tests really commit,
+ * so the database is emptied before each one.
+ */
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {
+        "spring.jpa.show-sql=false",
+        "logging.level.org.springframework.security=INFO",
+        // What Spring Boot switches on by itself when it runs on Azure App Service
+        "server.forward-headers-strategy=native"
+    })
+@AutoConfigureMockMvc
+@ActiveProfiles("dev")
+public abstract class IntegrationTest {
+
+  protected static final String PASSWORD = "correct-password";
+
+  private static final List<String> TABLES_CHILDREN_FIRST = List.of(
+      "messages", "conversations", "saved_items", "reports", "listing_images", "listings", "users");
+
+  @Autowired protected MockMvc mvc;
+  @Autowired protected ObjectMapper json;
+  @Autowired protected JdbcTemplate jdbc;
+  @Autowired protected UserRepository users;
+  @Autowired protected ListingRepository listings;
+  @Autowired protected PasswordEncoder passwordEncoder;
+  @Autowired protected JwtTokenProvider tokenProvider;
+
+  @MockitoBean protected JavaMailSender mailSender;
+  @MockitoBean protected BlobContainerClient blobContainer;
+
+  @BeforeEach
+  void resetSharedState() {
+    TABLES_CHILDREN_FIRST.forEach(table -> jdbc.update("DELETE FROM " + table));
+  }
+
+  // ==================== TEST DATA ====================
+
+  protected User.UserBuilder userBuilder(String email) {
+    return User.builder()
+        .email(email)
+        .name("Test User")
+        .passwordHash(passwordEncoder.encode(PASSWORD))
+        .role(Role.USER)
+        .emailVerified(true);
+  }
+
+  protected User verifiedUser(String email) {
+    return users.save(userBuilder(email).build());
+  }
+
+  protected User unverifiedUser(String email) {
+    return users.save(userBuilder(email).emailVerified(false).build());
+  }
+
+  protected User admin(String email) {
+    return users.save(userBuilder(email).role(Role.ADMIN).build());
+  }
+
+  protected Listing listing(User owner, ListingStatus status) {
+    return listings.save(Listing.builder()
+        .user(owner)
+        .title("Desk lamp")
+        .price(new BigDecimal("15.00"))
+        .category(Category.FURNITURE)
+        .condition(Condition.GOOD)
+        .status(status)
+        .slug("desk-lamp-" + UUID.randomUUID())
+        .build());
+  }
+
+  protected User reload(User user) {
+    return users.findById(user.getId()).orElseThrow();
+  }
+
+  protected Listing reload(Listing listing) {
+    return listings.findById(listing.getId()).orElseThrow();
+  }
+
+  // ==================== REQUESTS ====================
+
+  protected String tokenFor(User user) {
+    return tokenProvider.generateToken(UserPrincipal.create(user));
+  }
+
+  protected MockHttpServletRequestBuilder as(User user, MockHttpServletRequestBuilder request) {
+    return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(user));
+  }
+
+  protected MockHttpServletRequestBuilder withJson(MockHttpServletRequestBuilder request, Object body) throws Exception {
+    return request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
+  }
+}

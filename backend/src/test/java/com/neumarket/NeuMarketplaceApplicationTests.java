@@ -1,16 +1,18 @@
 package com.neumarket;
 
+import com.neumarket.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("dev")
-class NeuMarketplaceApplicationTests {
+class NeuMarketplaceApplicationTests extends IntegrationTest {
 
-	@Test
-	void contextLoads() {
-	}
-
+  @Test
+  void applicationStartsAndKeepAliveEndpointIsPublic() throws Exception {
+    mvc.perform(get("/api/test/public"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("success"));
+  }
 }
