@@ -34,7 +34,7 @@ app:
     authorized-redirect-uri: "https://neu-marketplace.vercel.app/oauth/callback"
 
   listings:
-    expiry-days: 360
+    expiry-days: 3650
   cleanup:
     unverified-user-expiry-hours: 24
     purge-deleted-listings-days: 30
