@@ -43,12 +43,16 @@ public class ListingService {
   private int expiryDays;
 
   /**
-   * Create a new listing
+   * Create a new listing (verified users only)
    */
   @Transactional
   public ListingResponse createListing(ListingRequest request, Long userId) {
     User user = userRepository.findById(userId)
         .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+
+    if (!user.getEmailVerified()) {
+      throw new ForbiddenException("Please verify your email before posting a listing.");
+    }
 
     Listing listing = Listing.builder()
         .user(user)

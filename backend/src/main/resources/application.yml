@@ -30,7 +30,7 @@ jwt:
   expiration: ${JWT_EXPIRATION:3600000}
 
 app:
-  # Any valid email is now allowed. Verification is enforced at the service level for chat.
+  # Any valid email is now allowed. Verification is enforced at the service level for chat and posting.
   verification-code-expiry-minutes: 15
   max-code-attempts: 5 # Wrong guesses before a verification or reset code stops working
   # Requests allowed per window on the public account endpoints. The per-IP limits are generous
