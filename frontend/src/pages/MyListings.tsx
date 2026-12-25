@@ -62,7 +62,7 @@ export default function MyListings() {
         setBumpingId(listingId);
         try {
             await api.patch(`/listings/${listingId}/bump`);
-            toast({ title: "Renewed successfully!", description: "Your post is now 'new' again and expires in 360 days." });
+            toast({ title: "Renewed successfully!", description: "Your post is now 'new' again and expires in 10 years." });
             fetchListings();
         } catch (err) {
             toast({ variant: "destructive", title: "Error", description: "Could not renew." });
