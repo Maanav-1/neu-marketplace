@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { startGoogleLogin } from '@/lib/returnPath';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,12 +74,6 @@ export default function Signup() {
     } finally {
       setLoading(false);
     }
-  };
-
-
-  const handleGoogleSignup = () => {
-    const authUrl = import.meta.env.VITE_AUTH_URL || 'http://localhost:8080';
-    window.location.href = `${authUrl}/oauth2/authorization/google`;
   };
 
   return (
@@ -183,7 +178,7 @@ export default function Signup() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={handleGoogleSignup}
+                  onClick={() => startGoogleLogin()}
                   className="w-full h-10 border-gray-200 bg-white hover:bg-gray-50 font-medium text-gray-700"
                 >
                   <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">

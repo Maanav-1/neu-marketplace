@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
+import { useSessionExpiry } from '@/hooks/useSessionExpiry';
 import Navbar from '@/components/Navbar';
 import Footer from './components/Footer';
 import VerificationBanner from '@/components/VerificationBanner';
@@ -41,6 +42,7 @@ function ProtectedRoute({
 function AppContent() {
   const location = useLocation();
   const isHomePage = location.pathname === '/';
+  useSessionExpiry();
 
   return (
     <div className={`min-h-screen flex flex-col bg-white text-gray-900 ${isHomePage ? 'overflow-hidden' : ''}`}>

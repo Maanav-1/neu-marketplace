@@ -3,6 +3,9 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { getErrorMessage } from '@/lib/errors';
+import { safeReturnPath, startGoogleLogin } from '@/lib/returnPath';
+import FormAlert from '@/components/FormAlert';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,10 +14,12 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const { setAuth } = useAuthStore();
+  const { setAuth, sessionExpiredOn } = useAuthStore();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const returnPath = safeReturnPath(sessionExpiredOn);
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
@@ -36,6 +41,7 @@ export default function Login() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
 
     try {
@@ -45,23 +51,14 @@ export default function Login() {
         title: "Welcome back!",
         description: `Signed in as ${data.user.name}`
       });
-      navigate('/');
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Authentication failed",
-        description: err.response?.data?.message || "Invalid email or password."
-      });
+      navigate(returnPath, { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err, "We couldn't sign you in. Check your email and password and try again."));
     } finally {
       setLoading(false);
     }
   };
 
-
-  const handleGoogleLogin = () => {
-    const authUrl = import.meta.env.VITE_AUTH_URL || 'http://localhost:8080';
-    window.location.href = `${authUrl}/oauth2/authorization/google`;
-  };
 
   return (
     <div className="flex flex-col justify-center items-center min-h-[80vh] px-4">
@@ -78,6 +75,12 @@ export default function Login() {
 
         {/* Form */}
         <div className="space-y-4">
+          {sessionExpiredOn && !error && (
+            <p role="status" className="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+              Your session has expired. Please sign in again.
+            </p>
+          )}
+          <FormAlert>{error}</FormAlert>
           <form onSubmit={handleLogin} className="space-y-4">
             {/* Email Field */}
             <div className="space-y-1.5">
@@ -153,7 +156,7 @@ export default function Login() {
           <Button
             type="button"
             variant="outline"
-            onClick={handleGoogleLogin}
+            onClick={() => startGoogleLogin(returnPath)}
             className="w-full h-10 border-gray-200 bg-white hover:bg-gray-50 font-medium text-gray-700"
           >
             <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">

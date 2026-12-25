@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { takeGoogleReturnPath } from '@/lib/returnPath';
 
 export default function OAuthCallback() {
     const [searchParams] = useSearchParams();
@@ -12,6 +13,9 @@ export default function OAuthCallback() {
     const [errorMessage, setErrorMessage] = useState('');
 
     useEffect(() => {
+        let cancelled = false;
+        let redirectTimer: ReturnType<typeof setTimeout>;
+
         const handleCallback = async () => {
             const token = searchParams.get('token');
             const error = searchParams.get('error');
@@ -29,11 +33,11 @@ export default function OAuthCallback() {
             }
 
             try {
-                // Store token temporarily to make the API call
-                localStorage.setItem('token', token);
-
-                // Fetch user profile with the token
-                const { data: user } = await api.get('/users/me');
+                // The token is only stored once it has worked, so a bad one can't replace a good session
+                const { data: user } = await api.get('/users/me', {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                if (cancelled) return;
 
                 // Set auth state with user and token
                 setAuth(user, token);
@@ -41,19 +45,23 @@ export default function OAuthCallback() {
 
                 setStatus('success');
 
-                // Redirect to home after a brief success message
-                setTimeout(() => {
-                    navigate('/');
+                // Go back to where the user was after a brief success message
+                redirectTimer = setTimeout(() => {
+                    navigate(takeGoogleReturnPath(), { replace: true });
                 }, 1500);
-            } catch (err: any) {
-                localStorage.removeItem('token');
+            } catch {
+                if (cancelled) return;
                 setStatus('error');
-                setErrorMessage(err.response?.data?.message || 'Failed to authenticate. Please try again.');
+                setErrorMessage("We couldn't complete your sign-in. Please try again.");
             }
         };
 
         handleCallback();
-    }, [searchParams, navigate, setAuth]);
+        return () => {
+            cancelled = true;
+            clearTimeout(redirectTimer);
+        };
+    }, [searchParams, navigate, setAuth, setIsOAuthUser]);
 
     return (
         <div className="flex flex-col items-center justify-center min-h-[70vh] gap-6">
