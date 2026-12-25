@@ -1,12 +1,12 @@
 package com.neumarket.ratelimit;
 
 import com.neumarket.exception.TooManyRequestsException;
+import com.neumarket.model.User;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Locale;
 
 /**
  * Slows down password and code guessing, and stops the app being used to flood someone's inbox.
@@ -34,7 +34,7 @@ public class AuthRateLimiter {
 
     // The address goes first, so a blocked caller cannot also use up someone else's email limit
     count(addresses, action + ":" + ClientIp.of(request), limit.perIp());
-    count(emails, action + ":" + email.trim().toLowerCase(Locale.ROOT), limit.perEmail());
+    count(emails, action + ":" + User.normalizeEmail(email), limit.perEmail());
   }
 
   /** Forgets every request counted so far. */

@@ -90,6 +90,7 @@ public class SecurityConfig {
     return source;
   }
 
+  // Static because CustomOAuth2UserService, which this class depends on, needs it first
   @Bean
-  public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+  public static PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 }

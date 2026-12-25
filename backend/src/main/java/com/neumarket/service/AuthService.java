@@ -56,7 +56,7 @@ public class AuthService {
 
   @Transactional
   public void signup(SignupRequest request) {
-    String email = request.getEmail().toLowerCase().trim();
+    String email = User.normalizeEmail(request.getEmail());
 
     // Check if the user already exists
     Optional<User> existingUser = userRepository.findByEmailForUpdate(email);
@@ -106,7 +106,7 @@ public class AuthService {
   // noRollbackFor: the count of wrong guesses must be saved even though the request fails
   @Transactional(noRollbackFor = BadRequestException.class)
   public AuthResponse verifyEmail(VerifyEmailRequest request) {
-    String email = request.getEmail().toLowerCase().trim();
+    String email = User.normalizeEmail(request.getEmail());
     User user = userRepository.findByEmailForUpdate(email)
         .orElseThrow(() -> new BadRequestException(INVALID_CODE));
 
@@ -127,7 +127,7 @@ public class AuthService {
   }
 
   public AuthResponse login(LoginRequest request) {
-    String email = request.getEmail().toLowerCase().trim();
+    String email = User.normalizeEmail(request.getEmail());
     Optional<User> account = userRepository.findByEmail(email);
 
     // Always check a hash, so an unknown email takes as long to answer as a wrong password
@@ -154,7 +154,7 @@ public class AuthService {
    */
   @Transactional
   public void resendVerificationCode(String email) {
-    userRepository.findByEmailForUpdate(email.toLowerCase().trim())
+    userRepository.findByEmailForUpdate(User.normalizeEmail(email))
         .filter(user -> !user.getEmailVerified())
         .ifPresent(user -> {
           String code = generateCode();
@@ -169,7 +169,7 @@ public class AuthService {
    */
   @Transactional
   public void forgotPassword(ForgotPasswordRequest request) {
-    userRepository.findByEmailForUpdate(request.getEmail().toLowerCase().trim())
+    userRepository.findByEmailForUpdate(User.normalizeEmail(request.getEmail()))
         .ifPresent(user -> {
           String code = generateCode();
           user.startPasswordReset(code, codeExpiry());
@@ -180,7 +180,7 @@ public class AuthService {
 
   @Transactional(noRollbackFor = BadRequestException.class)
   public void resetPassword(ResetPasswordRequest request) {
-    User user = userRepository.findByEmailForUpdate(request.getEmail().toLowerCase().trim())
+    User user = userRepository.findByEmailForUpdate(User.normalizeEmail(request.getEmail()))
         .orElseThrow(() -> new BadRequestException(INVALID_CODE));
 
     if (!isValidCode(request.getCode(), user.getPasswordResetCode(), user.getPasswordResetCodeExpiry())) {
