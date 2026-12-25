@@ -1,9 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Loader2, Save, Trash2, CheckCircle, ArrowLeft } from 'lucide-react';
 import api from '@/api/client';
+import { uploadPhotos } from '@/api/listings';
 import { useAuthStore } from '@/store/authStore';
 import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/errors';
+import FormAlert from '@/components/FormAlert';
+import LoadError from '@/components/LoadError';
+import PhotoPicker from '@/components/PhotoPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -26,7 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import type { Category, Condition, ListingRequest } from '@/types/listing';
-import type { Listing } from '@/types';
+import type { Listing, ListingImage } from '@/types';
 
 const CATEGORIES: { value: Category; label: string }[] = [
   { value: 'FURNITURE', label: 'Furniture' },
@@ -54,7 +59,12 @@ export default function EditListing() {
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [savedPhotos, setSavedPhotos] = useState<ListingImage[]>([]);
+  const [newPhotos, setNewPhotos] = useState<File[]>([]);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
   const [listingId, setListingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<ListingRequest>({
     title: '',
@@ -64,43 +74,66 @@ export default function EditListing() {
     condition: 'NEW',
   });
 
-  useEffect(() => {
-    const fetchListing = async () => {
-      try {
-        const { data } = await api.get<Listing>(`/listings/${slug}`);
-        if (data.seller.id !== user?.id) {
-          toast({ variant: "destructive", title: "Unauthorized" });
-          return navigate('/');
-        }
-        setListingId(data.id);
-        setFormData({
-          title: data.title,
-          description: data.description,
-          price: data.price,
-          category: data.category,
-          condition: data.condition,
-        });
-      } catch (err) {
-        toast({ variant: "destructive", title: "Error", description: "Failed to load." });
-        navigate('/my-listings');
-      } finally {
-        setLoading(false);
+  const userId = user?.id;
+  const fetchListing = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError('');
+      const { data } = await api.get<Listing>(`/listings/${slug}`);
+      if (data.seller.id !== userId) {
+        toast({ variant: "destructive", title: "You can only edit your own listings" });
+        return navigate('/');
       }
-    };
+      setListingId(data.id);
+      setSavedPhotos(data.images);
+      setFormData({
+        title: data.title,
+        description: data.description,
+        price: data.price,
+        category: data.category,
+        condition: data.condition,
+      });
+    } catch (err) {
+      setLoadError(getErrorMessage(err, "We couldn't load this listing. Please try again."));
+    } finally {
+      setLoading(false);
+    }
+  }, [slug, userId, navigate, toast]);
+
+  useEffect(() => {
     fetchListing();
-  }, [slug, user]);
+  }, [fetchListing]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || !listingId) return;
     setSaving(true);
+    setSaveError('');
+
+    let detailsSaved = false;
     try {
       await api.put(`/listings/${listingId}`, formData);
+      detailsSaved = true;
+      if (newPhotos.length > 0) await uploadPhotos(listingId, newPhotos);
       toast({ title: "Saved", description: "Changes applied." });
       navigate(`/listings/${slug}`);
     } catch (err) {
-      toast({ variant: "destructive", title: "Failed to save" });
+      const reason = getErrorMessage(err);
+      setSaveError(detailsSaved ? `Your details were saved, but the new photos didn't upload. ${reason}` : `Your changes weren't saved. ${reason}`);
+      setSaving(false); // Not after a success, so photos can't be sent twice while the listing opens
+    }
+  };
+
+  const handleDeletePhoto = async (photo: ListingImage) => {
+    setDeletingPhoto(true);
+    try {
+      await api.delete(`/images/${photo.id}`);
+      setSavedPhotos((current) => current.filter(({ id }) => id !== photo.id));
+      toast({ title: "Photo deleted" });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Couldn't delete photo", description: getErrorMessage(err) });
     } finally {
-      setSaving(false);
+      setDeletingPhoto(false);
     }
   };
 
@@ -110,7 +143,7 @@ export default function EditListing() {
       toast({ title: "Deleted" });
       navigate('/my-listings');
     } catch (err) {
-      toast({ variant: "destructive", title: "Error" });
+      toast({ variant: "destructive", title: "Couldn't delete listing", description: getErrorMessage(err) });
     }
   };
 
@@ -120,11 +153,16 @@ export default function EditListing() {
       toast({ title: "Marked as sold" });
       navigate('/my-listings');
     } catch (err) {
-      toast({ variant: "destructive", title: "Error" });
+      toast({ variant: "destructive", title: "Couldn't mark as sold", description: getErrorMessage(err) });
     }
   };
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-gray-400" /></div>;
+  if (loadError) return (
+    <div className="max-w-2xl mx-auto py-8">
+      <LoadError message={loadError} onRetry={fetchListing} />
+    </div>
+  );
 
   return (
     <div className="max-w-2xl mx-auto py-8">
@@ -135,6 +173,15 @@ export default function EditListing() {
       <h1 className="text-2xl font-semibold text-black mb-8">Edit Listing</h1>
 
       <form onSubmit={handleUpdate} className="space-y-6">
+        <PhotoPicker
+          photos={newPhotos}
+          onChange={setNewPhotos}
+          savedPhotos={savedPhotos}
+          onDeleteSaved={handleDeletePhoto}
+          hint="New photos are added when you save. Deleting a saved photo happens right away."
+          disabled={saving || deletingPhoto}
+        />
+
         <div className="space-y-1.5">
           <label className="text-sm font-medium text-gray-700">Title</label>
           <Input
@@ -152,6 +199,8 @@ export default function EditListing() {
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
               <Input
                 type="number"
+                min="0"
+                step="0.01"
                 value={formData.price}
                 onChange={e => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
                 className="bg-white border-gray-200 h-10 pl-7 focus:border-gray-400 focus:ring-0"
@@ -203,7 +252,8 @@ export default function EditListing() {
           />
         </div>
 
-        <Button type="submit" disabled={saving} className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10">
+        <FormAlert>{saveError}</FormAlert>
+        <Button type="submit" disabled={saving || deletingPhoto} className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10">
           {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <><Save size={14} className="mr-1.5" /> Save Changes</>}
         </Button>
       </form>
