@@ -20,7 +20,8 @@ spring:
       hibernate:
         format_sql: true
 
-  # Mail (using fake SMTP for dev - emails logged to console)
+  # Mail: run a local catcher such as Mailpit on port 1025 to read the emails.
+  # Without one, read the codes from the users table in the H2 console; they are never logged.
   mail:
     host: localhost
     port: 1025

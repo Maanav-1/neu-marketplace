@@ -30,9 +30,8 @@ public class EmailService {
       mailSender.send(message);
       log.info("Verification email sent to: {}", toEmail);
     } catch (Exception e) {
-      // In dev mode, just log the code
-      log.warn("Failed to send email to {}. Verification code: {}", toEmail, code);
-      log.error("Email error: ", e);
+      // Never log the code: anyone who can read the logs could verify the account
+      log.error("Failed to send verification email to {}", toEmail, e);
     }
   }
 
@@ -52,23 +51,23 @@ public class EmailService {
   }
 
   @Async
-  public void sendPasswordResetEmail(String toEmail, String resetToken) {
+  public void sendPasswordResetEmail(String toEmail, String code) {
     try {
       SimpleMailMessage message = new SimpleMailMessage();
       message.setFrom(fromEmail);
       message.setTo(toEmail);
       message.setSubject("Reset your NEU Marketplace password");
-      message.setText(buildPasswordResetEmailBody(resetToken));
+      message.setText(buildPasswordResetEmailBody(code));
 
       mailSender.send(message);
       log.info("Password reset email sent to: {}", toEmail);
     } catch (Exception e) {
-      log.warn("Failed to send password reset email to {}. Token: {}", toEmail, resetToken);
-      log.error("Email error: ", e);
+      // Never log the code: anyone who can read the logs could take over the account
+      log.error("Failed to send password reset email to {}", toEmail, e);
     }
   }
 
-  private String buildPasswordResetEmailBody(String resetToken) {
+  private String buildPasswordResetEmailBody(String code) {
     return """
             You requested to reset your password.
             
@@ -80,6 +79,6 @@ public class EmailService {
             
             Thanks,
             NEU Marketplace Team
-            """.formatted(resetToken);
+            """.formatted(code);
   }
 }
