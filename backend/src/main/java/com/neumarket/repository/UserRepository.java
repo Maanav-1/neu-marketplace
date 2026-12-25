@@ -56,12 +56,23 @@ public interface UserRepository extends JpaRepository<User, Long> {
   // ==================== CLEANUP QUERIES ====================
 
   /**
-   * Delete unverified users older than specified time
-   * Returns number of deleted users
+   * Unverified users older than the cutoff who left nothing behind that other people or the
+   * admins may still need: no listings, no conversations, and no reports by or about them
+   */
+  @Query("SELECT u.id FROM User u WHERE u.emailVerified = false AND u.createdAt < :cutoffTime " +
+      "AND NOT EXISTS (SELECT l.id FROM Listing l WHERE l.user = u) " +
+      "AND NOT EXISTS (SELECT c.id FROM Conversation c WHERE c.buyer = u OR c.seller = u) " +
+      "AND NOT EXISTS (SELECT r.id FROM Report r WHERE r.reporter = u OR r.reviewedBy = u " +
+      "OR (r.reportType = 'USER' AND r.targetId = u.id))")
+  List<Long> findRemovableUnverifiedUserIds(@Param("cutoffTime") LocalDateTime cutoffTime);
+
+  /**
+   * Deletes the user unless they have verified in the meantime
+   * Returns number of deleted users (0 or 1)
    */
   @Modifying
-  @Query("DELETE FROM User u WHERE u.emailVerified = false AND u.createdAt < :cutoffTime")
-  int deleteUnverifiedUsersOlderThan(@Param("cutoffTime") LocalDateTime cutoffTime);
+  @Query("DELETE FROM User u WHERE u.id = :id AND u.emailVerified = false")
+  int deleteUnverifiedById(@Param("id") Long id);
 
   /**
    * Clear expired verification codes

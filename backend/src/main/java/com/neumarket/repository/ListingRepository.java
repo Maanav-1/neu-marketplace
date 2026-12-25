@@ -90,12 +90,17 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
   int markExpiredListings(@Param("now") LocalDateTime now);
 
   /**
-   * Permanently delete listings that have been DELETED for more than X days
-   * Returns number of deleted listings
+   * Listings that were deleted (updatedAt is when) before the cutoff
    */
-  @Modifying
-  @Query("DELETE FROM Listing l WHERE l.status = 'DELETED' AND l.updatedAt < :cutoffTime")
-  int purgeOldDeletedListings(@Param("cutoffTime") LocalDateTime cutoffTime);
+  @Query("SELECT l.id FROM Listing l WHERE l.status = 'DELETED' AND l.updatedAt < :cutoffTime")
+  List<Long> findIdsDeletedBefore(@Param("cutoffTime") LocalDateTime cutoffTime);
+
+  /**
+   * Loads and locks a listing for purging, only if it is still DELETED
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT l FROM Listing l WHERE l.id = :id AND l.status = 'DELETED'")
+  Optional<Listing> findDeletedByIdForUpdate(@Param("id") Long id);
 
   @Query("SELECT l FROM Listing l WHERE " +
       "(:status IS NULL OR l.status = :status) AND " +
