@@ -10,6 +10,7 @@ import com.neumarket.model.Listing;
 import com.neumarket.model.User;
 import com.neumarket.repository.ListingRepository;
 import com.neumarket.repository.UserRepository;
+import com.neumarket.ratelimit.AuthRateLimiter;
 import com.neumarket.security.JwtTokenProvider;
 import com.neumarket.security.UserPrincipal;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,8 @@ import java.util.UUID;
 /**
  * Base for tests that need the whole application. Everything shares one Spring context, runs
  * against in-memory H2, and has email and Azure Storage replaced with mocks. Tests really commit,
- * so the database is emptied before each one.
+ * so the database and the rate limits
+ * are cleared before each one.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -59,6 +61,7 @@ public abstract class IntegrationTest {
   @Autowired protected ListingRepository listings;
   @Autowired protected PasswordEncoder passwordEncoder;
   @Autowired protected JwtTokenProvider tokenProvider;
+  @Autowired protected AuthRateLimiter rateLimiter;
 
   @MockitoBean protected JavaMailSender mailSender;
   @MockitoBean protected BlobContainerClient blobContainer;
@@ -66,6 +69,7 @@ public abstract class IntegrationTest {
   @BeforeEach
   void resetSharedState() {
     TABLES_CHILDREN_FIRST.forEach(table -> jdbc.update("DELETE FROM " + table));
+    rateLimiter.reset();
   }
 
   // ==================== TEST DATA ====================

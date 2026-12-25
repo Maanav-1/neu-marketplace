@@ -33,6 +33,18 @@ app:
   # Any valid email is now allowed. Verification is enforced at the service level for chat.
   verification-code-expiry-minutes: 15
   max-code-attempts: 5 # Wrong guesses before a verification or reset code stops working
+  # Requests allowed per window on the public account endpoints. The per-IP limits are generous
+  # because a whole campus or dorm can share one address.
+  rate-limit:
+    window: 15m
+    max-tracked-keys: 10000
+    limits:
+      login: { per-email: 10, per-ip: 100 }
+      signup: { per-email: 5, per-ip: 30 }
+      verify: { per-email: 10, per-ip: 60 }
+      resend-code: { per-email: 5, per-ip: 30 }
+      forgot-password: { per-email: 5, per-ip: 30 }
+      reset-password: { per-email: 10, per-ip: 60 }
   email:
     from: "projects.chellanimaanav@gmail.com"
   oauth2:

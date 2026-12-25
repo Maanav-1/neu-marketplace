@@ -78,7 +78,7 @@ public class SecurityConfig {
 
     // 3. Headers
     config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
-    config.setExposedHeaders(List.of("Authorization"));
+    config.setExposedHeaders(List.of("Authorization", "Retry-After"));
 
     // 4. Credentials & Age
     config.setAllowCredentials(true);

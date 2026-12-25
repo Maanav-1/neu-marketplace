@@ -60,6 +60,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return clientError(HttpStatus.FORBIDDEN, "You do not have permission to do this");
   }
 
+  @ExceptionHandler(TooManyRequestsException.class)
+  public ResponseEntity<Object> handleTooManyRequests(TooManyRequestsException ex) {
+    log.debug("Rate limit reached, retry after {}s", ex.getRetryAfterSeconds());
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+        .body(ErrorResponse.of(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
+  }
+
   @ExceptionHandler(MultipartException.class)
   public ResponseEntity<Object> handleMultipart(MultipartException ex) {
     return clientError(HttpStatus.BAD_REQUEST, "Could not read the uploaded files");
