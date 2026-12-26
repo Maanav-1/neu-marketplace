@@ -33,7 +33,7 @@ describe('returning from Google', () => {
     openCallback('?code=one-time-code');
 
     expect(window.location.search).toBe('');
-    expect(await screen.findByText('No saved items', {}, { timeout: 3000 })).toBeVisible();
+    expect(await screen.findByText('No saved items')).toBeVisible();
     expect(server.calls(EXCHANGE).map(({ data }) => JSON.parse(data))).toEqual([{ code: 'one-time-code' }]);
     expect(localStorage.getItem('token')).toBe('new-token');
   });
@@ -43,7 +43,7 @@ describe('returning from Google', () => {
     openCallback('?token=good-token');
 
     expect(window.location.search).toBe('');
-    expect(await screen.findByText('No saved items', {}, { timeout: 3000 })).toBeVisible();
+    expect(await screen.findByText('No saved items')).toBeVisible();
     expect(server.calls('GET /users/me')[0].headers.Authorization).toBe('Bearer good-token');
     expect(localStorage.getItem('token')).toBe('good-token');
   });

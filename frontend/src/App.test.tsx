@@ -13,7 +13,7 @@ function openApp(path: string) {
 describe('App', () => {
   it('opens a lazy-loaded page directly', async () => {
     openApp('/forgot-password');
-    expect(await screen.findByRole('heading', { name: 'Reset password' }, { timeout: 5000 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Reset password' })).toBeVisible();
   });
 
   it('shows a not-found page for an unknown address', () => {

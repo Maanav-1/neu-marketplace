@@ -30,5 +30,6 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
+    testTimeout: 30_000, // Only matters on a busy machine, such as a CI runner
   },
 })

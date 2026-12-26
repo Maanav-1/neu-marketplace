@@ -77,9 +77,16 @@ describe('when the session expires', () => {
       'GET /conversations/5/messages': { status: 200, data: [] },
     });
     openApp('/chat/5');
+    const chatPolls = () => server.calls('GET /conversations/5/messages').length;
+    const polls = () => chatPolls() + server.calls('GET /conversations/total-unread').length;
+    // The chat page is loaded on demand, which takes real time however far the fake clock is moved
+    await vi.waitFor(async () => {
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(chatPolls()).toBeGreaterThan(0);
+    }, { timeout: 8000 });
+    const firstPolls = chatPolls();
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    const polls = () => server.calls('GET /conversations/5/messages').length + server.calls('GET /conversations/total-unread').length;
-    expect(polls()).toBeGreaterThan(1);
+    expect(chatPolls()).toBeGreaterThan(firstPolls);
 
     act(() => useAuthStore.getState().logout());
     const pollsAtLogout = polls();
