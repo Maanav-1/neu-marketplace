@@ -1,30 +1,34 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useSessionExpiry } from '@/hooks/useSessionExpiry';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import Footer from '@/components/Footer';
 import Navbar from '@/components/Navbar';
-import Footer from './components/Footer';
+import Spinner from '@/components/Spinner';
 import VerificationBanner from '@/components/VerificationBanner';
 import { Toaster } from '@/components/ui/toaster';
+import Home from '@/pages/Home';
+import NotFound from '@/pages/NotFound';
+// Not lazy: a Google sign-in code expires quickly, so it shouldn't wait for another download
+import OAuthCallback from '@/pages/OAuthCallback';
 
-// Page Imports
-import Home from './pages/Home';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import CreateListing from '@/pages/CreateListing';
-import EditListing from '@/pages/EditListing';
-import ListingDetail from '@/pages/ListingDetail';
-import Inbox from '@/pages/Inbox';
-import Chat from '@/pages/Chat';
-import Profile from '@/pages/Profile';
-import MyListings from '@/pages/MyListings';
-import SavedListings from '@/pages/SavedListings';
-import AdminDashboard from '@/pages/admin/AdminDashboard';
-import UserManagement from '@/pages/admin/UserManagement';
-import ReportManagement from '@/pages/admin/ReportManagement';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import OAuthCallback from './pages/OAuthCallback';
+// Every other page is downloaded when it is first opened
+const Login = lazy(() => import('@/pages/Login'));
+const Signup = lazy(() => import('@/pages/Signup'));
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
+const ListingDetail = lazy(() => import('@/pages/ListingDetail'));
+const CreateListing = lazy(() => import('@/pages/CreateListing'));
+const EditListing = lazy(() => import('@/pages/EditListing'));
+const MyListings = lazy(() => import('@/pages/MyListings'));
+const SavedListings = lazy(() => import('@/pages/SavedListings'));
+const Inbox = lazy(() => import('@/pages/Inbox'));
+const Chat = lazy(() => import('@/pages/Chat'));
+const Profile = lazy(() => import('@/pages/Profile'));
+const AdminDashboard = lazy(() => import('@/pages/admin/AdminDashboard'));
+const UserManagement = lazy(() => import('@/pages/admin/UserManagement'));
+const ReportManagement = lazy(() => import('@/pages/admin/ReportManagement'));
 
 function ProtectedRoute({
   children,
@@ -40,8 +44,8 @@ function ProtectedRoute({
 }
 
 function AppContent() {
-  const location = useLocation();
-  const isHomePage = location.pathname === '/';
+  const { pathname } = useLocation();
+  const isHomePage = pathname === '/';
   useSessionExpiry();
 
   return (
@@ -50,31 +54,37 @@ function AppContent() {
       <VerificationBanner />
       {isHomePage ? (
         // Home page has its own layout with fixed sidebar
-        <Routes>
-          <Route path="/" element={<Home />} />
-        </Routes>
+        <Home />
       ) : (
         // Other pages get standard layout with footer
         <>
-          <main className="flex-1 px-4 lg:px-8 py-6">
-            <Routes>
-              <Route path="/listings/:slug" element={<ListingDetail />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/signup" element={<Signup />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/reset-password" element={<ResetPassword />} />
-              <Route path="/oauth/callback" element={<OAuthCallback />} />
-              <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-              <Route path="/my-listings" element={<ProtectedRoute><MyListings /></ProtectedRoute>} />
-              <Route path="/saved" element={<ProtectedRoute><SavedListings /></ProtectedRoute>} />
-              <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
-              <Route path="/chat/:conversationId" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
-              <Route path="/create" element={<ProtectedRoute><CreateListing /></ProtectedRoute>} />
-              <Route path="/listings/:slug/edit" element={<ProtectedRoute><EditListing /></ProtectedRoute>} />
-              <Route path="/admin" element={<ProtectedRoute adminOnly><AdminDashboard /></ProtectedRoute>} />
-              <Route path="/admin/users" element={<ProtectedRoute adminOnly><UserManagement /></ProtectedRoute>} />
-              <Route path="/admin/reports" element={<ProtectedRoute adminOnly><ReportManagement /></ProtectedRoute>} />
-            </Routes>
+          {/* As tall as the screen, so the footer doesn't jump when the content arrives */}
+          <main className="flex-1 min-h-screen px-4 lg:px-8 py-6">
+            {/* Keyed by path, so every page starts fresh: a chat never keeps another chat's
+                messages, and an error on one page doesn't follow the user to the next */}
+            <ErrorBoundary key={pathname}>
+              <Suspense fallback={<Spinner />}>
+                <Routes>
+                  <Route path="/listings/:slug" element={<ListingDetail />} />
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/signup" element={<Signup />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
+                  <Route path="/oauth/callback" element={<OAuthCallback />} />
+                  <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+                  <Route path="/my-listings" element={<ProtectedRoute><MyListings /></ProtectedRoute>} />
+                  <Route path="/saved" element={<ProtectedRoute><SavedListings /></ProtectedRoute>} />
+                  <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
+                  <Route path="/chat/:conversationId" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+                  <Route path="/create" element={<ProtectedRoute><CreateListing /></ProtectedRoute>} />
+                  <Route path="/listings/:slug/edit" element={<ProtectedRoute><EditListing /></ProtectedRoute>} />
+                  <Route path="/admin" element={<ProtectedRoute adminOnly><AdminDashboard /></ProtectedRoute>} />
+                  <Route path="/admin/users" element={<ProtectedRoute adminOnly><UserManagement /></ProtectedRoute>} />
+                  <Route path="/admin/reports" element={<ProtectedRoute adminOnly><ReportManagement /></ProtectedRoute>} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
           </main>
           <Footer />
         </>
@@ -84,12 +94,10 @@ function AppContent() {
   );
 }
 
-function App() {
+export default function App() {
   return (
     <Router>
       <AppContent />
     </Router>
   );
 }
-
-export default App;

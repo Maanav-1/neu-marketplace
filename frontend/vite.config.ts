@@ -19,6 +19,14 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Kept apart from our own code, so browsers can reuse it after a deploy
+        manualChunks: { react: ["react", "react-dom/client", "react-router-dom"] },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
