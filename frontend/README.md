@@ -1,75 +1,87 @@
-# NEU Marketplace
+# NEU Marketplace (frontend)
 
-A minimalist, community-driven marketplace built for Northeastern University students to buy and sell items. This is an independent student project and is not affiliated with the university.
+A marketplace where Northeastern University students can buy and sell second-hand items and arrange the handover in a built-in chat. This repository is the React web app. It talks to a separate Spring Boot REST API.
+
+This is an independent student project and is not affiliated with the university.
 
 ## Features
 
-### User & Authentication
+**Browsing and selling**
+- Search listings and filter them by category, condition and price
+- Post a listing with up to five photos, edit it, renew it, mark it as sold or delete it
+- Save listings for later
+- If photos fail to upload, retry just the photos without posting the listing twice
 
-* **Secure Auth**: Traditional email/password signup with a 6-digit verification code system.
-* **Google OAuth**: Integration for quick sign-in via Google.
-* **Account Management**: Profile updates, password changes, and specialized views for "My Listings" and "Saved Items".
+**Accounts**
+- Sign up with an email address and a 6-digit verification code, or with Google
+- Reset a forgotten password with an emailed code
+- When a session expires, the app returns to the same page after signing in again
 
-### Marketplace Features
+**Chat**
+- Buyers and sellers talk in a conversation tied to the listing
+- An open chat checks for new messages every 3 seconds, asks only for the ones it doesn't have, and pauses while the tab is hidden
 
-* **Browsing**: Search and filter items by category, price range, and condition.
-* **Listings**: Support for up to 5 images per post, markdown descriptions, and automated expiry dates.
-* **Communication**: Real-time chat interface (polling-based) allowing buyers and sellers to coordinate directly.
-* **Seller Tools**: "Bump" functionality to renew posts and a simple "Mark as Sold" toggle.
+**Moderation**
+- Signed-in users can report a listing
+- Admins get a dashboard, a report queue (delete a listing, block a user, dismiss a report) and user management
 
-### Admin & Moderation
+## Tech stack
 
-* **Dashboard**: High-level overview of user growth, listing statistics, and category breakdowns.
-* **User Management**: Ability for admins to block/unblock accounts or promote users to admin roles.
-* **Content Moderation**: A dedicated reporting system for users to flag prohibited items, with an admin queue for resolution.
+| Area | Tools |
+| --- | --- |
+| UI | React 19, TypeScript, Tailwind CSS, shadcn/ui-style components on Radix UI, Lucide icons |
+| Routing | React Router 7, with every page except the home page loaded on demand |
+| State | Zustand for the signed-in user, plain React state for everything else |
+| API | Axios, with interceptors that add the token and handle expired sessions |
+| Tooling | Vite, ESLint, Vitest, React Testing Library |
 
-## Tech Stack
+## Running it locally
 
-* **Framework**: React 18 with Vite
-* **Language**: TypeScript
-* **State Management**: Zustand (for Authentication)
-* **Styling**: Tailwind CSS with Shadcn/UI components
-* **Icons & Animation**: Lucide React and Framer Motion
-* **API Client**: Axios with interceptors for JWT handling
+You need Node 22.13 or newer, and the backend running on `http://localhost:8080`.
 
-## Setup
-
-1. **Clone and Install**:
 ```bash
 npm install
-
-```
-
-
-2. **Environment Variables**:
-Create a `.env` file in the root directory:
-```env
-VITE_API_BASE_URL=your_backend_api_url
-VITE_AUTH_URL=your_auth_server_url
-
-```
-
-
-3. **Development**:
-```bash
+cp .env.example .env
 npm run dev
-
 ```
 
+The app opens on `http://localhost:5173`. The values in `.env.example` work as they are for a local backend:
 
-4. **Tests** (Vitest and React Testing Library, with the API mocked):
+| Variable | Purpose |
+| --- | --- |
+| `VITE_API_BASE_URL` | Base address of the REST API, including `/api` |
+| `VITE_AUTH_URL` | Address of the backend itself, where Google sign-in starts |
+
+Both end up in the public JavaScript bundle, so they must never hold secrets.
+
+## Checks
+
 ```bash
-npm test
-
+npm test        # unit and page tests, with the API mocked
+npm run lint
+npm run build   # type-checks, then builds to dist/
 ```
 
+The tests replace only the network layer (`src/test/mockApi.ts`), so they run the real pages, stores and Axios interceptors.
 
+## Deployment
 
-## Project Structure
+The site is hosted on Vercel, which builds and deploys every push to `main`. The two variables above are set in the Vercel project. `vercel.json` sends every address to `index.html`, so opening or refreshing a page such as `/listings/desk-lamp` works.
 
-* `src/api/`: Axios client configuration and interceptors.
-* `src/components/`: Reusable UI components including Shadcn primitives.
-* `src/hooks/`: Custom hooks for toasts and UI state.
-* `src/pages/`: Main application views and Admin sub-directory.
-* `src/store/`: Zustand store for global authentication state.
-* `src/types/`: TypeScript interfaces for listings, users, and chat.
+After a deploy, a tab that was already open may ask for a page file that no longer exists. The app catches this and offers to reload.
+
+## Project structure
+
+```
+src/
+  api/          Axios client and calls used by more than one page
+  components/   Shared components, with the basic building blocks in ui/
+  hooks/        Loading data, polling, toasts, session expiry
+  lib/          Plain functions and constants: errors, photos, messages, listing options
+  pages/        One component per route, with the admin pages in admin/
+  store/        The signed-in user (Zustand)
+  test/         Test setup and helpers
+  types/        Types matching the API's responses
+```
+
+Tests sit next to the code they cover.
