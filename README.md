@@ -1,5 +1,8 @@
 # NEU Marketplace
 
+[![Backend](https://github.com/Maanav-1/neu-marketplace/actions/workflows/main_neu-marketplace.yml/badge.svg?branch=main)](https://github.com/Maanav-1/neu-marketplace/actions/workflows/main_neu-marketplace.yml)
+[![Frontend](https://github.com/Maanav-1/neu-marketplace/actions/workflows/frontend-tests.yml/badge.svg?branch=main)](https://github.com/Maanav-1/neu-marketplace/actions/workflows/frontend-tests.yml)
+
 A marketplace built with Northeastern University students in mind, for buying and selling second-hand
 furniture, textbooks, bikes and more. Post a listing with photos, search what others are selling, and arrange
 the handover in the built-in chat.
