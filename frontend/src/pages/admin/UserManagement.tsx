@@ -1,8 +1,10 @@
 import { useCallback, useState, useEffect } from 'react';
 import api from '@/api/client';
-import type { AdminUser } from '@/types/admin';
+import { blockUser } from '@/api/reports';
 import { getErrorMessage } from '@/lib/errors';
+import { useLoad } from '@/hooks/useLoad';
 import LoadError from '@/components/LoadError';
+import Spinner from '@/components/Spinner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,84 +16,48 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { Search, MoreHorizontal, User, Ban, UserCheck, Shield, Loader2 } from 'lucide-react';
+import type { PagedResponse } from '@/types';
+import type { AdminUser } from '@/types/admin';
 
 export default function UserManagement() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
   const { toast } = useToast();
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [busyId, setBusyId] = useState<number | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const { data } = await api.get('/admin/users', { params: { search } });
-      setUsers(data.content);
-    } catch (err) {
-      setError(getErrorMessage(err, "We couldn't load the users. Please try again."));
-    } finally {
-      setLoading(false);
-    }
+  // Search once the user pauses typing
+  useEffect(() => {
+    const debounce = setTimeout(() => setQuery(search), 300);
+    return () => clearTimeout(debounce);
   }, [search]);
 
-  useEffect(() => {
-    const debounce = setTimeout(fetchUsers, 300);
-    return () => clearTimeout(debounce);
-  }, [fetchUsers]);
+  const loadUsers = useCallback(
+    async () => (await api.get<PagedResponse<AdminUser>>('/admin/users', { params: { search: query } })).data.content,
+    [query],
+  );
+  const { data: users = [], error, loading, reload } = useLoad(loadUsers, "We couldn't load the users. Please try again.");
 
-  const handleBlockUser = async (userId: number) => {
-    setActionLoading(userId);
+  const updateUser = async (userId: number, action: () => Promise<unknown>, success: string, failure: string) => {
+    setBusyId(userId);
     try {
-      await api.post(`/admin/users/${userId}/block`, { reason: 'Blocked by admin' });
-      toast({ title: "Blocked", description: "User has been blocked." });
-      fetchUsers();
+      await action();
+      toast({ title: success });
+      reload();
     } catch (err) {
-      toast({ variant: "destructive", title: "Couldn't block user", description: getErrorMessage(err) });
+      toast({ variant: "destructive", title: failure, description: getErrorMessage(err) });
     } finally {
-      setActionLoading(null);
+      setBusyId(null);
     }
   };
 
-  const handleUnblockUser = async (userId: number) => {
-    setActionLoading(userId);
-    try {
-      await api.post(`/admin/users/${userId}/unblock`);
-      toast({ title: "Unblocked", description: "User can now access the platform." });
-      fetchUsers();
-    } catch (err) {
-      toast({ variant: "destructive", title: "Couldn't unblock user", description: getErrorMessage(err) });
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const handleMakeAdmin = async (userId: number) => {
-    setActionLoading(userId);
-    try {
-      await api.post(`/admin/users/${userId}/make-admin`);
-      toast({ title: "Done", description: "User is now an admin." });
-      fetchUsers();
-    } catch (err) {
-      toast({ variant: "destructive", title: "Couldn't make user an admin", description: getErrorMessage(err) });
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const handleRemoveAdmin = async (userId: number) => {
-    setActionLoading(userId);
-    try {
-      await api.post(`/admin/users/${userId}/remove-admin`);
-      toast({ title: "Done", description: "Admin removed." });
-      fetchUsers();
-    } catch (err) {
-      toast({ variant: "destructive", title: "Couldn't remove admin", description: getErrorMessage(err) });
-    } finally {
-      setActionLoading(null);
-    }
-  };
+  const handleBlock = (id: number) =>
+    updateUser(id, () => blockUser(id, 'Blocked by admin'), 'User blocked', "Couldn't block user");
+  const handleUnblock = (id: number) =>
+    updateUser(id, () => api.post(`/admin/users/${id}/unblock`), 'User unblocked', "Couldn't unblock user");
+  const handleMakeAdmin = (id: number) =>
+    updateUser(id, () => api.post(`/admin/users/${id}/make-admin`), 'User is now an admin', "Couldn't make user an admin");
+  const handleRemoveAdmin = (id: number) =>
+    updateUser(id, () => api.post(`/admin/users/${id}/remove-admin`), 'Admin removed', "Couldn't remove admin");
 
   return (
     <div className="max-w-4xl mx-auto py-8 space-y-6">
@@ -101,6 +67,7 @@ export default function UserManagement() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input
             placeholder="Search..."
+            aria-label="Search users"
             className="pl-9 h-9 bg-white border-gray-200 focus:border-gray-400 focus:ring-0 text-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -109,12 +76,8 @@ export default function UserManagement() {
       </div>
 
       <div className="border border-gray-200 rounded-lg overflow-hidden">
-        {loading && (
-          <div className="flex justify-center py-10">
-            <Loader2 className="animate-spin text-gray-400" />
-          </div>
-        )}
-        {!loading && error && <LoadError message={error} onRetry={fetchUsers} />}
+        {loading && <Spinner />}
+        {!loading && error && <LoadError message={error} onRetry={reload} />}
         {!loading && !error && users.length === 0 && (
           <p className="text-center text-gray-400 py-10 text-sm">No users found.</p>
         )}
@@ -125,7 +88,7 @@ export default function UserManagement() {
                 <th className="text-left px-4 py-3 font-medium text-gray-500">User</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-500">Listings</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-500">Status</th>
-                <th className="text-right px-4 py-3 font-medium text-gray-500"></th>
+                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -162,8 +125,8 @@ export default function UserManagement() {
                   <td className="px-4 py-3 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" disabled={actionLoading === user.id}>
-                          {actionLoading === user.id ? (
+                        <Button variant="ghost" size="icon" aria-label={`Actions for ${user.name}`} className="h-8 w-8" disabled={busyId === user.id}>
+                          {busyId === user.id ? (
                             <Loader2 size={14} className="animate-spin" />
                           ) : (
                             <MoreHorizontal size={14} className="text-gray-500" />
@@ -182,11 +145,11 @@ export default function UserManagement() {
                         )}
                         <DropdownMenuSeparator />
                         {user.blocked ? (
-                          <DropdownMenuItem className="cursor-pointer text-sm text-green-600" onClick={() => handleUnblockUser(user.id)}>
+                          <DropdownMenuItem className="cursor-pointer text-sm text-green-600" onClick={() => handleUnblock(user.id)}>
                             <UserCheck className="mr-2 h-4 w-4" /> Unblock
                           </DropdownMenuItem>
                         ) : (
-                          <DropdownMenuItem className="cursor-pointer text-sm text-red-600" onClick={() => handleBlockUser(user.id)}>
+                          <DropdownMenuItem className="cursor-pointer text-sm text-red-600" onClick={() => handleBlock(user.id)}>
                             <Ban className="mr-2 h-4 w-4" /> Block
                           </DropdownMenuItem>
                         )}

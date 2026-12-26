@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   MessageSquare,
@@ -15,74 +15,69 @@ import {
 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import api from '@/api/client';
+import { fetchListing } from '@/api/listings';
 import { useAuthStore } from '@/store/authStore';
+import { useLoad } from '@/hooks/useLoad';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import LoadError from '@/components/LoadError';
+import ReportModal from '@/components/ReportModal';
+import Spinner from '@/components/Spinner';
 import { Button } from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import type { Listing } from '@/types';
+import NotFound from '@/pages/NotFound';
 
 export default function ListingDetail() {
-  const { slug } = useParams<{ slug: string }>();
+  const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { toast } = useToast();
 
-  const [listing, setListing] = useState<Listing | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const loadListing = useCallback(async () => {
+    try {
+      return await fetchListing(slug);
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 404) return null;
+      throw err;
+    }
+  }, [slug]);
+  const {
+    data: listing,
+    error,
+    loading,
+    reload,
+    setData: setListing,
+  } = useLoad(loadListing, "We couldn't load this listing. Please try again.");
+
   const [currentImage, setCurrentImage] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isMessaging, setIsMessaging] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isMarkingSold, setIsMarkingSold] = useState(false);
 
-  const fetchListing = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const { data } = await api.get(`/listings/${slug}`);
-      setListing(data);
-    } catch (err) {
-      if (isAxiosError(err) && err.response?.status === 404) {
-        toast({ variant: "destructive", title: "Listing not found", description: "It may have been removed." });
-        navigate('/');
-        return;
-      }
-      setError(getErrorMessage(err, "We couldn't load this listing. Please try again."));
-    } finally {
-      setLoading(false);
-    }
-  }, [slug, navigate, toast]);
-
-  useEffect(() => {
-    fetchListing();
-  }, [fetchListing]);
+  if (loading) return <Spinner />;
+  if (error) {
+    return (
+      <div className="max-w-5xl mx-auto">
+        <LoadError message={error} onRetry={reload} />
+      </div>
+    );
+  }
+  if (!listing) return <NotFound title="Listing not found" message="It may have been sold or removed." />;
 
   const handleToggleSave = async () => {
     if (!user) return navigate('/login');
     setIsSaving(true);
     try {
-      if (listing?.isSaved) {
+      if (listing.isSaved) {
         await api.delete(`/saved/${listing.id}`);
-        setListing(prev => prev ? { ...prev, isSaved: false } : null);
+        setListing({ ...listing, isSaved: false });
       } else {
-        await api.post(`/saved/${listing?.id}`);
-        setListing(prev => prev ? { ...prev, isSaved: true } : null);
+        await api.post(`/saved/${listing.id}`);
+        setListing({ ...listing, isSaved: true });
       }
     } catch (err) {
-      toast({ variant: "destructive", title: listing?.isSaved ? "Couldn't remove from saved" : "Couldn't save", description: getErrorMessage(err) });
+      toast({ variant: "destructive", title: listing.isSaved ? "Couldn't remove from saved" : "Couldn't save", description: getErrorMessage(err) });
     } finally {
       setIsSaving(false);
     }
@@ -95,7 +90,7 @@ export default function ListingDetail() {
     }
     setIsMessaging(true);
     try {
-      const { data } = await api.post(`/conversations?listingId=${listing?.id}`);
+      const { data } = await api.post(`/conversations?listingId=${listing.id}`);
       navigate(`/chat/${data.id}`);
     } catch (err) {
       toast({ variant: "destructive", title: "Couldn't start chat", description: getErrorMessage(err) });
@@ -107,7 +102,7 @@ export default function ListingDetail() {
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      await api.delete(`/listings/${listing?.id}`);
+      await api.delete(`/listings/${listing.id}`);
       toast({ title: "Deleted", description: "Listing removed." });
       navigate('/my-listings');
     } catch (err) {
@@ -120,7 +115,7 @@ export default function ListingDetail() {
   const handleAdminDelete = async () => {
     setIsDeleting(true);
     try {
-      await api.delete(`/admin/listings/${listing?.id}`);
+      await api.delete(`/admin/listings/${listing.id}`);
       toast({ title: "Deleted", description: "Listing removed by admin." });
       navigate('/');
     } catch (err) {
@@ -133,8 +128,8 @@ export default function ListingDetail() {
   const handleMarkAsSold = async () => {
     setIsMarkingSold(true);
     try {
-      await api.patch(`/listings/${listing?.id}/sold`);
-      setListing(prev => prev ? { ...prev, status: 'SOLD' } : null);
+      await api.patch(`/listings/${listing.id}/sold`);
+      setListing({ ...listing, status: 'SOLD' });
       toast({ title: "Success", description: "Item marked as sold!" });
     } catch (err) {
       toast({ variant: "destructive", title: "Couldn't mark as sold", description: getErrorMessage(err) });
@@ -143,23 +138,8 @@ export default function ListingDetail() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="max-w-5xl mx-auto">
-        <LoadError message={error} onRetry={fetchListing} />
-      </div>
-    );
-  }
-
-  if (!listing) return null;
+  const photo = listing.images[currentImage];
+  const isOwner = user?.id === listing.seller.id;
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -167,11 +147,16 @@ export default function ListingDetail() {
         {/* Gallery */}
         <div className="space-y-3">
           <div className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 border border-gray-200">
-            <img
-              src={listing.images[currentImage]?.imageUrl || '/placeholder.png'}
-              className={`object-cover w-full h-full ${listing.status === 'SOLD' ? 'grayscale opacity-60' : ''}`}
-              alt={listing.title}
-            />
+            {photo ? (
+              <img
+                src={photo.imageUrl}
+                fetchPriority="high"
+                className={`object-cover w-full h-full ${listing.status === 'SOLD' ? 'grayscale opacity-60' : ''}`}
+                alt={listing.title}
+              />
+            ) : (
+              <div className="flex items-center justify-center h-full text-gray-500 text-sm">No Image</div>
+            )}
 
             {/* SOLD overlay */}
             {listing.status === 'SOLD' && (
@@ -184,12 +169,14 @@ export default function ListingDetail() {
             {listing.images.length > 1 && (
               <>
                 <button
+                  aria-label="Previous photo"
                   className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm transition-colors"
                   onClick={() => setCurrentImage(prev => (prev === 0 ? listing.images.length - 1 : prev - 1))}
                 >
                   <ChevronLeft size={16} />
                 </button>
                 <button
+                  aria-label="Next photo"
                   className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm transition-colors"
                   onClick={() => setCurrentImage(prev => (prev === listing.images.length - 1 ? 0 : prev + 1))}
                 >
@@ -206,12 +193,14 @@ export default function ListingDetail() {
                 <button
                   key={img.id}
                   onClick={() => setCurrentImage(i)}
+                  aria-label={`Show photo ${i + 1}`}
+                  aria-current={currentImage === i}
                   className={`h-14 w-14 rounded overflow-hidden border-2 shrink-0 transition-all ${currentImage === i
                     ? 'border-black'
                     : 'border-gray-200 opacity-60 hover:opacity-100'
                     }`}
                 >
-                  <img src={img.imageUrl} className="object-cover w-full h-full" alt="" />
+                  <img src={img.imageUrl} loading="lazy" className="object-cover w-full h-full" alt="" />
                 </button>
               ))}
             </div>
@@ -254,7 +243,7 @@ export default function ListingDetail() {
           </div>
 
           {/* Owner Controls */}
-          {user?.id === listing.seller.id && (
+          {isOwner && (
             <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg space-y-3">
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Manage</p>
               <div className="flex gap-2">
@@ -265,25 +254,18 @@ export default function ListingDetail() {
                 >
                   <Edit size={14} className="mr-1.5" /> Edit
                 </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-9 text-sm text-red-600 border-gray-200 hover:bg-red-50">
-                      <Trash2 size={14} className="mr-1.5" /> Delete
+                <ConfirmDialog
+                  trigger={
+                    <Button variant="outline" className="flex-1 h-9 text-sm text-red-600 border-gray-200 hover:bg-red-50" disabled={isDeleting}>
+                      <Trash2 size={14} className="mr-1.5" /> {isDeleting ? "Deleting..." : "Delete"}
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent className="bg-white border-gray-200">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this listing?</AlertDialogTitle>
-                      <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel className="border-gray-200">Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white">
-                        {isDeleting ? "Deleting..." : "Delete"}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  }
+                  title="Delete this listing?"
+                  description="This action cannot be undone."
+                  confirmLabel="Delete"
+                  onConfirm={handleDelete}
+                  destructive
+                />
               </div>
               {listing.status !== 'SOLD' && (
                 <Button
@@ -299,32 +281,23 @@ export default function ListingDetail() {
           )}
 
           {/* Admin Controls */}
-          {user?.role === 'ADMIN' && user?.id !== listing.seller.id && (
+          {user?.role === 'ADMIN' && !isOwner && (
             <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg space-y-3">
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wide flex items-center gap-1">
                 <Shield size={12} /> Admin Actions
               </p>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" className="w-full h-9 text-sm text-red-600 border-gray-200 hover:bg-red-50">
-                    <Trash2 size={14} className="mr-1.5" /> Delete Listing
+              <ConfirmDialog
+                trigger={
+                  <Button variant="outline" className="w-full h-9 text-sm text-red-600 border-gray-200 hover:bg-red-50" disabled={isDeleting}>
+                    <Trash2 size={14} className="mr-1.5" /> {isDeleting ? "Deleting..." : "Delete Listing"}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent className="bg-white border-gray-200">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Admin Delete?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Are you sure you want to delete this listing? This action cannot be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="border-gray-200">Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleAdminDelete} className="bg-red-600 hover:bg-red-700 text-white">
-                      {isDeleting ? "Deleting..." : "Delete"}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                }
+                title="Admin Delete?"
+                description="Are you sure you want to delete this listing? This action cannot be undone."
+                confirmLabel="Delete"
+                onConfirm={handleAdminDelete}
+                destructive
+              />
             </div>
           )}
 
@@ -337,7 +310,7 @@ export default function ListingDetail() {
           </div>
 
           {/* Action Buttons - Only for non-owners */}
-          {user?.id !== listing.seller.id && (
+          {!isOwner && (
             <div className="flex gap-2 pt-2">
               <Button
                 className="flex-1 h-10 bg-black hover:bg-gray-800 text-white font-medium"
@@ -350,6 +323,8 @@ export default function ListingDetail() {
               </Button>
               <Button
                 variant="outline"
+                aria-label={listing.isSaved ? 'Remove from saved' : 'Save listing'}
+                aria-pressed={listing.isSaved}
                 className={`h-10 w-10 border-gray-200 ${listing.isSaved
                   ? 'text-red-500 bg-red-50 hover:bg-red-100'
                   : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
@@ -366,6 +341,11 @@ export default function ListingDetail() {
           <div className="pt-4 border-t border-gray-200 flex items-center gap-1.5 text-xs text-gray-500">
             <Clock size={12} />
             <span>Posted {new Date(listing.createdAt).toLocaleDateString()}</span>
+            {user && !isOwner && (
+              <span className="ml-auto">
+                <ReportModal listingId={listing.id} />
+              </span>
+            )}
           </div>
         </div>
       </div>
