@@ -41,7 +41,7 @@ public class AuthController {
   }
 
   /**
-   * Verify email with 6-digit code
+   * Verify email with 6-digit code, and optionally set the password
    * POST /api/auth/verify
    */
   @PostMapping("/verify")
@@ -63,6 +63,19 @@ public class AuthController {
       HttpServletRequest http) {
     rateLimiter.check(AuthAction.LOGIN, request.getEmail(), http);
     AuthResponse response = authService.login(request);
+    return ResponseEntity.ok(response);
+  }
+
+  /**
+   * Finish a Google sign-in: exchange the one-time code from the redirect for a token
+   * POST /api/auth/oauth/exchange
+   */
+  @PostMapping("/oauth/exchange")
+  public ResponseEntity<AuthResponse> exchangeOAuthCode(
+      @Valid @RequestBody OAuthExchangeRequest request,
+      HttpServletRequest http) {
+    rateLimiter.check(AuthAction.OAUTH_EXCHANGE, http);
+    AuthResponse response = authService.exchangeOAuthCode(request);
     return ResponseEntity.ok(response);
   }
 

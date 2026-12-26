@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthRateLimitTest extends IntegrationTest {
 
-  private static final Map<AuthAction, String> PATHS = Map.of(
+  private static final Map<AuthAction, String> PATHS_WITH_AN_EMAIL = Map.of(
       AuthAction.LOGIN, "/api/auth/login",
       AuthAction.SIGNUP, "/api/auth/signup",
       AuthAction.VERIFY, "/api/auth/verify",
@@ -39,13 +39,13 @@ class AuthRateLimitTest extends IntegrationTest {
 
   private MockHttpServletRequestBuilder request(AuthAction action, String email) throws Exception {
     return action == AuthAction.RESEND_CODE
-        ? post(PATHS.get(action)).param("email", email)
-        : withJson(post(PATHS.get(action)), bodyFor(email));
+        ? post(PATHS_WITH_AN_EMAIL.get(action)).param("email", email)
+        : withJson(post(PATHS_WITH_AN_EMAIL.get(action)), bodyFor(email));
   }
 
   @Test
-  void everyAccountEndpointIsLimitedPerEmail() throws Exception {
-    for (AuthAction action : AuthAction.values()) {
+  void everyEndpointThatTakesAnEmailIsLimitedPerEmail() throws Exception {
+    for (AuthAction action : PATHS_WITH_AN_EMAIL.keySet()) {
       String email = action.name().toLowerCase() + "@example.com";
 
       for (int i = 0; i < properties.limits().get(action).perEmail(); i++) {
@@ -72,6 +72,16 @@ class AuthRateLimitTest extends IntegrationTest {
     }
 
     mvc.perform(withJson(post("/api/auth/login"), Map.of("email", "student@example.com", "password", PASSWORD)))
+        .andExpect(status().isTooManyRequests());
+  }
+
+  @Test
+  void googleCodeExchangeIsLimitedPerAddress() throws Exception {
+    for (int i = 0; i < properties.limits().get(AuthAction.OAUTH_EXCHANGE).perIp(); i++) {
+      mvc.perform(withJson(post("/api/auth/oauth/exchange"), Map.of("code", "guess"))).andExpect(status().isBadRequest());
+    }
+
+    mvc.perform(withJson(post("/api/auth/oauth/exchange"), Map.of("code", "guess")))
         .andExpect(status().isTooManyRequests());
   }
 

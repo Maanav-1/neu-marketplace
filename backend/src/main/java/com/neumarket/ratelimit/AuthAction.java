@@ -7,6 +7,7 @@ public enum AuthAction {
   LOGIN,
   SIGNUP,
   VERIFY,
+  OAUTH_EXCHANGE,
   RESEND_CODE,
   FORGOT_PASSWORD,
   RESET_PASSWORD

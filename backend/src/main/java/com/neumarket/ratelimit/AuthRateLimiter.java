@@ -30,11 +30,18 @@ public class AuthRateLimiter {
    * @throws TooManyRequestsException if this caller or this email has used up its attempts
    */
   public void check(AuthAction action, String email, HttpServletRequest request) {
-    RateLimitProperties.Limit limit = properties.limits().get(action);
-
     // The address goes first, so a blocked caller cannot also use up someone else's email limit
-    count(addresses, action + ":" + ClientIp.of(request), limit.perIp());
-    count(emails, action + ":" + User.normalizeEmail(email), limit.perEmail());
+    check(action, request);
+    count(emails, action + ":" + User.normalizeEmail(email), properties.limits().get(action).perEmail());
+  }
+
+  /**
+   * For actions that do not involve an email.
+   *
+   * @throws TooManyRequestsException if this caller has used up its attempts
+   */
+  public void check(AuthAction action, HttpServletRequest request) {
+    count(addresses, action + ":" + ClientIp.of(request), properties.limits().get(action).perIp());
   }
 
   /** Forgets every request counted so far. */

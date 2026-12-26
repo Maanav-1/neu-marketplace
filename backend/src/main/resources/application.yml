@@ -44,13 +44,14 @@ app:
       login: { per-email: 10, per-ip: 100 }
       signup: { per-email: 5, per-ip: 30 }
       verify: { per-email: 10, per-ip: 60 }
+      oauth-exchange: { per-ip: 100 }
       resend-code: { per-email: 5, per-ip: 30 }
       forgot-password: { per-email: 5, per-ip: 30 }
       reset-password: { per-email: 10, per-ip: 60 }
   email:
     from: "projects.chellanimaanav@gmail.com"
   oauth2:
-    # Redirect URI after successful login
+    # Where the browser goes after Google sign-in, with ?code= or ?error= added
     authorized-redirect-uri: "https://neu-marketplace.vercel.app/oauth/callback"
 
   listings:

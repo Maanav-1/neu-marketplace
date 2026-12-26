@@ -5,7 +5,6 @@ import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -47,11 +46,6 @@ public class JwtTokenProvider {
         .expiration(expiryDate)
         .signWith(key)
         .compact();
-  }
-
-  public String generateToken(Authentication authentication) {
-    UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
-    return generateToken(userPrincipal);
   }
 
   /**

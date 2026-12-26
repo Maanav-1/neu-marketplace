@@ -11,6 +11,7 @@ import com.neumarket.model.User;
 import com.neumarket.repository.UserRepository;
 import com.neumarket.security.JwtTokenProvider;
 import com.neumarket.security.UserPrincipal;
+import com.neumarket.security.oauth2.OAuthCodeStore;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,10 +35,13 @@ public class AuthService {
   // One message for wrong, expired and used-up codes and for unknown emails, so it reveals nothing
   private static final String INVALID_CODE = "Invalid or expired code. Please check it or request a new one.";
 
+  private static final String BLOCKED = "Your account has been blocked.";
+
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider tokenProvider;
   private final EmailService emailService;
+  private final OAuthCodeStore oAuthCodeStore;
 
   @Value("${app.verification-code-expiry-minutes}")
   private int verificationCodeExpiryMinutes;
@@ -122,8 +126,7 @@ public class AuthService {
     user.clearVerificationCode();
     userRepository.save(user);
 
-    String token = tokenProvider.generateToken(UserPrincipal.create(user));
-    return buildAuthResponse(user, token);
+    return logIn(user);
   }
 
   public AuthResponse login(LoginRequest request) {
@@ -141,11 +144,23 @@ public class AuthService {
     // Only someone who knows the password may learn that the account is blocked
     User user = account.get();
     if (user.getBlocked()) {
-      throw new ForbiddenException("Your account has been blocked.");
+      throw new ForbiddenException(BLOCKED);
     }
 
-    String token = tokenProvider.generateToken(UserPrincipal.create(user));
-    return buildAuthResponse(user, token);
+    return logIn(user);
+  }
+
+  /** The last step of a Google sign-in. The code was issued by OAuth2AuthenticationSuccessHandler. */
+  public AuthResponse exchangeOAuthCode(OAuthExchangeRequest request) {
+    User user = oAuthCodeStore.redeem(request.getCode())
+        .flatMap(userRepository::findById)
+        .orElseThrow(() -> new BadRequestException("This sign-in link is no longer valid. Please sign in again."));
+
+    // They may have been blocked since the code was issued
+    if (user.getBlocked()) {
+      throw new ForbiddenException(BLOCKED);
+    }
+    return logIn(user);
   }
 
   /**
@@ -223,9 +238,9 @@ public class AuthService {
     return MessageDigest.isEqual(submitted.getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8));
   }
 
-  private AuthResponse buildAuthResponse(User user, String token) {
+  private AuthResponse logIn(User user) {
     return AuthResponse.builder()
-        .token(token)
+        .token(tokenProvider.generateToken(UserPrincipal.create(user)))
         .tokenType("Bearer")
         .expiresIn(tokenProvider.getExpirationInSeconds())
         .user(AuthResponse.UserSummaryResponse.builder()

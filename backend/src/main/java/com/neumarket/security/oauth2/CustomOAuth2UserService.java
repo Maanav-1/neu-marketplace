@@ -6,14 +6,17 @@ import com.neumarket.repository.UserRepository;
 import com.neumarket.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -26,20 +29,27 @@ import java.util.UUID;
 @Slf4j
 public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
+  static final String EMAIL_NOT_VERIFIED = "email_not_verified";
+
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
 
   @Override
   public OAuth2User loadUser(OAuth2UserRequest oAuth2UserRequest) throws OAuth2AuthenticationException {
     OAuth2User oAuth2User = super.loadUser(oAuth2UserRequest);
-    return processOAuth2User(oAuth2User);
+    try {
+      return processOAuth2User(oAuth2User);
+    } catch (DataAccessException | TransactionException ex) {
+      // As an authentication failure it reaches the frontend instead of the server's error page
+      throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR), ex);
+    }
   }
 
   private OAuth2User processOAuth2User(OAuth2User oAuth2User) {
     String googleEmail = oAuth2User.getAttribute("email");
     if (googleEmail == null || !isEmailVerifiedByGoogle(oAuth2User)) {
       throw new OAuth2AuthenticationException(
-          new OAuth2Error("email_not_verified"), "Google has not verified this email address");
+          new OAuth2Error(EMAIL_NOT_VERIFIED), "Google has not verified this email address");
     }
 
     User user = findAccount(googleEmail).orElseGet(() -> newAccount(googleEmail));

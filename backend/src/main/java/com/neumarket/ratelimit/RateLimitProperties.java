@@ -15,6 +15,7 @@ import java.util.Map;
 @ConfigurationProperties("app.rate-limit")
 public record RateLimitProperties(Duration window, int maxTrackedKeys, Map<AuthAction, Limit> limits) {
 
+  /** @param perEmail unused, and left out, for actions that do not involve an email */
   public record Limit(int perEmail, int perIp) {
   }
 
