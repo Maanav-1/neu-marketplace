@@ -32,8 +32,11 @@ export default function Chat() {
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
 
-  /** The newest message id the server has sent us. Our own messages don't count until a poll returns them. */
-  const lastId = useRef<number>(undefined);
+  /**
+   * The newest message a poll has returned. Our own messages don't count until a poll returns them.
+   * Chosen by time, because the database can give a newer message a smaller id.
+   */
+  const newest = useRef<ChatMessage>(undefined);
   const scrollContainer = useRef<HTMLDivElement>(null);
   const isNearBottom = useRef(true);
 
@@ -42,9 +45,9 @@ export default function Chat() {
       // The backend marks the messages it returns as read. Older versions ignore afterId and
       // return the whole conversation, which merging by id handles too.
       const { data } = await api.get<ChatMessage[]>(`/conversations/${conversationId}/messages`, {
-        params: { afterId: lastId.current },
+        params: { afterId: newest.current?.id },
       });
-      if (data.length > 0) lastId.current = Math.max(...data.map(({ id }) => id));
+      newest.current = mergeMessages(newest.current ? [newest.current] : [], data).at(-1);
       setMessages((current) => mergeMessages(current ?? [], data));
       setPollError('');
     } catch (err) {

@@ -88,6 +88,22 @@ describe('Chat', () => {
     expect(screen.getByText('Are you there?')).toBeVisible();
   });
 
+  it('continues from the newest message by time, even when its id is smaller', async () => {
+    vi.useFakeTimers();
+    const first = { ...message, id: 30001 };
+    const newer = { ...message, id: 12, content: 'Is it gone?', createdAt: '2026-01-01T00:00:05' };
+    const replies = [[first], [newer], [first]];
+    const server = mockApi({
+      'GET /conversations/5/messages': () => ({ status: 200, data: replies.shift() ?? [] }),
+      'GET /conversations/5': { status: 200, data: conversation },
+    });
+    openChat();
+    await act(() => vi.advanceTimersByTimeAsync(9100));
+
+    expect(server.calls('GET /conversations/5/messages').map(({ params }) => params.afterId)).toEqual([undefined, 30001, 12, 12]);
+    expect(screen.getAllByText(/Still available|Is it gone/).map((el) => el.textContent)).toEqual(['Still available', 'Is it gone?']);
+  });
+
   it('shows a message once when the backend ignores afterId, including one just sent', async () => {
     vi.useFakeTimers();
     const sent = { ...message, id: 2, content: 'I will take it', isOwnMessage: true };
