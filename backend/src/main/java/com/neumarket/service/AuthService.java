@@ -124,6 +124,12 @@ public class AuthService {
 
     user.setEmailVerified(true);
     user.clearVerificationCode();
+    if (request.getPassword() != null) {
+      // Only the owner of the email has the code, so their password replaces the one from signup,
+      // and whoever signed up is logged out
+      user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+      user.revokeIssuedTokens();
+    }
     userRepository.save(user);
 
     return logIn(user);

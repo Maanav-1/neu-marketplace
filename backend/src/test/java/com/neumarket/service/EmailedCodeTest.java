@@ -6,6 +6,7 @@ import com.neumarket.model.User;
 import com.neumarket.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -19,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,6 +59,14 @@ class EmailedCodeTest extends IntegrationTest {
         Map.of("email", email, "code", code, "newPassword", NEW_PASSWORD)));
   }
 
+  private ResultActions login(String password) throws Exception {
+    return mvc.perform(withJson(post("/api/auth/login"), Map.of("email", EMAIL, "password", password)));
+  }
+
+  private ResultActions getProfile(String token) throws Exception {
+    return mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+  }
+
   private String forgotPassword(String email) throws Exception {
     return mvc.perform(withJson(post("/api/auth/forgot-password"), Map.of("email", email)))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -77,6 +87,46 @@ class EmailedCodeTest extends IntegrationTest {
     verifyEmail(users.findByEmail(EMAIL).orElseThrow().getVerificationCode())
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.user.emailVerified").value(true));
+  }
+
+  @Test
+  void aPasswordSentWithTheCodeReplacesTheOneFromSignup() throws Exception {
+    User user = userWithVerificationCode(inTenMinutes()); // Signed up by someone else, with PASSWORD
+    String strangersToken = tokenFor(user);
+    Thread.sleep(1100); // Token issue times have one-second precision
+
+    String body = mvc.perform(withJson(post("/api/auth/verify"),
+            Map.of("email", EMAIL, "code", CODE, "password", NEW_PASSWORD)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+    login(PASSWORD).andExpect(status().isUnauthorized());
+    login(NEW_PASSWORD).andExpect(status().isOk());
+    getProfile(strangersToken).andExpect(status().isUnauthorized());
+    getProfile(json.readTree(body).get("token").asText()).andExpect(status().isOk());
+  }
+
+  @Test
+  void withoutAPasswordTheOneFromSignupIsKept() throws Exception {
+    User user = userWithVerificationCode(inTenMinutes());
+
+    verifyEmail(CODE).andExpect(status().isOk());
+
+    login(PASSWORD).andExpect(status().isOk());
+    assertThat(reload(user).getCredentialsChangedAt()).isNull();
+  }
+
+  @Test
+  void aWrongCodeOrAWeakPasswordChangesNothing() throws Exception {
+    User user = userWithVerificationCode(inTenMinutes());
+
+    mvc.perform(withJson(post("/api/auth/verify"),
+        Map.of("email", EMAIL, "code", WRONG_CODE, "password", NEW_PASSWORD))).andExpect(status().isBadRequest());
+    mvc.perform(withJson(post("/api/auth/verify"), Map.of("email", EMAIL, "code", CODE, "password", "short")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.password").value("Password must be at least 8 characters"));
+
+    assertThat(reload(user).getEmailVerified()).isFalse();
+    login(PASSWORD).andExpect(status().isOk());
   }
 
   @Test
@@ -110,7 +160,7 @@ class EmailedCodeTest extends IntegrationTest {
     User user = userWithVerificationCode(inTenMinutes());
 
     IntStream.range(0, 4).parallel().forEach(i ->
-        assertThatThrownBy(() -> authService.verifyEmail(new VerifyEmailRequest(EMAIL, WRONG_CODE)))
+        assertThatThrownBy(() -> authService.verifyEmail(new VerifyEmailRequest(EMAIL, WRONG_CODE, null)))
             .isInstanceOf(BadRequestException.class));
 
     assertThat(reload(user).getVerificationAttempts()).isEqualTo(4);

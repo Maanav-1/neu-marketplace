@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.neumarket.validation.ValidPassword;
 
 @Data
 @NoArgsConstructor
@@ -19,4 +20,11 @@ public class VerifyEmailRequest {
   @NotBlank(message = "Verification code is required")
   @Size(min = 6, max = 6, message = "Verification code must be 6 digits")
   private String code;
+
+  /**
+   * Optional. Replaces the password given at signup, which may not have been chosen by the owner
+   * of the email: anyone can sign up with someone else's address.
+   */
+  @ValidPassword
+  private String password;
 }
