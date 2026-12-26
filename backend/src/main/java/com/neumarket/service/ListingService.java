@@ -15,12 +15,13 @@ import com.neumarket.model.User;
 import com.neumarket.repository.ListingRepository;
 import com.neumarket.repository.SavedItemRepository;
 import com.neumarket.repository.UserRepository;
+import com.neumarket.util.LikePattern;
+import com.neumarket.util.Paging;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -101,13 +102,14 @@ public class ListingService {
       int size) {
 
     Sort sort = switch (sortBy != null ? sortBy.toLowerCase() : "newest") {
-      case "price_asc" -> Sort.by("price").ascending();
-      case "price_desc" -> Sort.by("price").descending();
-      case "oldest" -> Sort.by("createdAt").ascending();
-      default -> Sort.by("createdAt").descending();
+      // The id settles ties, so that a listing cannot appear on two pages
+      case "price_asc" -> Sort.by("price", "id").ascending();
+      case "price_desc" -> Sort.by("price", "id").descending();
+      case "oldest" -> Sort.by("createdAt", "id").ascending();
+      default -> Sort.by("createdAt", "id").descending();
     };
 
-    Pageable pageable = PageRequest.of(page, size, sort);
+    Pageable pageable = Paging.of(page, size, sort);
 
     Page<Listing> listingsPage = listingRepository.findWithFilters(
         ListingStatus.ACTIVE,
@@ -115,7 +117,7 @@ public class ListingService {
         condition,
         minPrice,
         maxPrice,
-        search,
+        LikePattern.containing(search),
         pageable
     );
 
@@ -135,7 +137,7 @@ public class ListingService {
       throw new ResourceNotFoundException("User", "id", userId);
     }
 
-    List<Listing> listings = listingRepository.findByUserIdAndStatusNot(userId, ListingStatus.DELETED);
+    List<Listing> listings = listingRepository.findByUserIdAndStatusNotOrderByCreatedAtAscIdAsc(userId, ListingStatus.DELETED);
 
     return listings.stream()
         .map( ListingSummaryResponse :: fromEntity)

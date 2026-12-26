@@ -50,8 +50,4 @@ public class AdminUserResponse {
         .conversationsCount(conversationsCount)
         .build();
   }
-
-  public static AdminUserResponse fromEntity(User user) {
-    return fromEntity(user, 0, 0);
-  }
 }

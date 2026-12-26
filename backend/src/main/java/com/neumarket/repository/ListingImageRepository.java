@@ -13,8 +13,6 @@ import java.util.List;
 @Repository
 public interface ListingImageRepository extends JpaRepository<ListingImage, Long> {
 
-  List<ListingImage> findByListingIdOrderByDisplayOrderAsc(Long listingId);
-
   /**
    * The locking read matters on TiDB: a plain read would show the photos as they were when the
    * transaction began, and miss any that another upload added while this one waited its turn.

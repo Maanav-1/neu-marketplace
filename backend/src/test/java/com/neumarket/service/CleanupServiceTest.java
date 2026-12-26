@@ -4,18 +4,10 @@ import com.azure.storage.blob.BlobClient;
 import com.neumarket.enums.ListingStatus;
 import com.neumarket.enums.ReportReason;
 import com.neumarket.enums.ReportType;
-import com.neumarket.model.Conversation;
 import com.neumarket.model.Listing;
-import com.neumarket.model.ListingImage;
-import com.neumarket.model.Message;
 import com.neumarket.model.Report;
 import com.neumarket.model.SavedItem;
 import com.neumarket.model.User;
-import com.neumarket.repository.ConversationRepository;
-import com.neumarket.repository.ListingImageRepository;
-import com.neumarket.repository.MessageRepository;
-import com.neumarket.repository.ReportRepository;
-import com.neumarket.repository.SavedItemRepository;
 import com.neumarket.support.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,11 +24,6 @@ import static org.mockito.Mockito.verify;
 class CleanupServiceTest extends IntegrationTest {
 
   @Autowired private CleanupService cleanupService;
-  @Autowired private ListingImageRepository images;
-  @Autowired private ConversationRepository conversations;
-  @Autowired private MessageRepository messages;
-  @Autowired private SavedItemRepository savedItems;
-  @Autowired private ReportRepository reports;
 
   private User seller;
   private User buyer;
@@ -54,10 +41,8 @@ class CleanupServiceTest extends IntegrationTest {
   /** A listing with a photo, a chat and a save, last changed the given number of days ago. */
   private Listing usedListing(ListingStatus status, int daysAgo) {
     Listing listing = listing(seller, status);
-    images.save(ListingImage.builder().listing(listing).imageUrl(storageUrl(photoName(listing))).build());
-    Conversation conversation = conversations.save(
-        Conversation.builder().listing(listing).buyer(buyer).seller(seller).build());
-    messages.save(Message.builder().conversation(conversation).sender(buyer).content("Hi").build());
+    photo(listing, storageUrl(photoName(listing)), 1);
+    message(conversation(listing, buyer), buyer, "Hi");
     savedItems.save(SavedItem.builder().user(buyer).listing(listing).build());
     jdbc.update("UPDATE listings SET updated_at = ? WHERE id = ?", LocalDateTime.now().minusDays(daysAgo), listing.getId());
     return listing;
@@ -150,8 +135,7 @@ class CleanupServiceTest extends IntegrationTest {
     User withListing = unverifiedUserFrom("listing@example.com", 25);
     listing(withListing, ListingStatus.DELETED);
     User withChat = unverifiedUserFrom("chat@example.com", 25);
-    conversations.save(Conversation.builder()
-        .listing(listing(seller, ListingStatus.ACTIVE)).buyer(withChat).seller(seller).build());
+    conversation(listing(seller, ListingStatus.ACTIVE), withChat);
     User reporter = unverifiedUserFrom("reporter@example.com", 25);
     User reported = unverifiedUserFrom("reported@example.com", 25);
     reports.save(Report.builder().reporter(reporter).reportType(ReportType.USER)

@@ -9,6 +9,7 @@ import com.neumarket.model.Conversation;
 import com.neumarket.model.Message;
 import com.neumarket.model.User;
 import com.neumarket.repository.ConversationRepository;
+import com.neumarket.repository.CountById;
 import com.neumarket.repository.MessageRepository;
 import com.neumarket.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,21 +32,16 @@ public class MessageService {
   private final MessageRepository messageRepository;
   private final ConversationRepository conversationRepository;
   private final UserRepository userRepository;
-
+
   /**
-   * Get all messages in a conversation
+   * Get the messages in a conversation and mark the other person's as read
    */
   @Transactional
   public List<ChatMessageResponse> getMessages(Long conversationId, Long userId) {
-    Conversation conversation = getConversationWithAccessCheck(conversationId, userId);
+    getConversationWithAccessCheck(conversationId, userId);
+    markIncomingAsRead(conversationId, userId);
 
-    // Mark messages as read (messages sent by the OTHER person)
-    messageRepository.markMessagesAsRead(conversationId, userId);
-
-    // Get all messages
-    List<Message> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
-
-    return messages.stream()
+    return messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(conversationId).stream()
         .map(msg -> ChatMessageResponse.fromEntity(msg, userId))
         .toList();
   }
@@ -84,12 +85,16 @@ public class MessageService {
    */
   @Transactional
   public void markAsRead(Long conversationId, Long userId) {
-    // Verify access
     getConversationWithAccessCheck(conversationId, userId);
+    markIncomingAsRead(conversationId, userId);
+  }
 
-    // Mark messages as read
-    messageRepository.markMessagesAsRead(conversationId, userId);
-    log.info("Messages marked as read in conversation {} for user {}", conversationId, userId);
+  /** Writes nothing if everything was read already, which is the usual case while a chat is open. */
+  private void markIncomingAsRead(Long conversationId, Long userId) {
+    List<Long> unreadIds = messageRepository.findUnreadIds(conversationId, userId);
+    if (!unreadIds.isEmpty()) {
+      messageRepository.markAsRead(unreadIds);
+    }
   }
 
   /**
@@ -97,9 +102,30 @@ public class MessageService {
    */
   @Transactional(readOnly = true)
   public int getUnreadCount(Long conversationId, Long userId) {
-    // Verify access
     getConversationWithAccessCheck(conversationId, userId);
-    return messageRepository.countUnreadMessages(conversationId, userId);
+    return getUnreadCounts(List.of(conversationId), userId).getOrDefault(conversationId, 0);
+  }
+
+  /**
+   * Unread messages per conversation id, in one query. Conversations with none are left out.
+   */
+  @Transactional(readOnly = true)
+  public Map<Long, Integer> getUnreadCounts(List<Long> conversationIds, Long userId) {
+    return messageRepository.countUnreadOfEach(conversationIds, userId).stream()
+        .collect(Collectors.toMap(CountById::getId, CountById::getTotal));
+  }
+
+  /**
+   * The newest message per conversation id, in one query. Conversations without messages are left out.
+   */
+  @Transactional(readOnly = true)
+  public Map<Long, Message> getNewestMessages(List<Long> conversationIds) {
+    return messageRepository.findNewestOfEach(conversationIds).stream()
+        .collect(Collectors.toMap(
+            message -> message.getConversation().getId(),
+            Function.identity(),
+            // Only messages sent at the same moment get here, and the id orders those
+            BinaryOperator.maxBy(Comparator.comparing(Message::getId))));
   }
 
   /**
@@ -126,8 +152,7 @@ public class MessageService {
       throw new ResourceNotFoundException("Conversation", "id", conversationId);
     }
 
-    // Get all messages ordered by creation date
-    List<Message> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
+    List<Message> messages = messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(conversationId);
 
     // Map to response DTOs. Pass null for userId so that 'isOwnMessage' is false for all
     return messages.stream()
@@ -135,10 +160,8 @@ public class MessageService {
         .toList();
   }
 
-
   @Transactional(readOnly = true)
   public int getTotalUnreadCount(Long userId) {
-    return messageRepository.countTotalUnreadMessages(userId); //
+    return messageRepository.countTotalUnreadMessages(userId);
   }
-
 }

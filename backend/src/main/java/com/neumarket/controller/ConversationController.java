@@ -63,7 +63,7 @@ public class ConversationController {
 
   /**
    * Get messages in a conversation
-   * GET /api/conversations/{id}/messages
+   * GET /api/conversations/{id}/messages?afterId=123
    */
   @GetMapping("/{id}/messages")
   public ResponseEntity<List<ChatMessageResponse>> getMessages(
@@ -131,6 +131,6 @@ public class ConversationController {
   @GetMapping("/total-unread")
   public ResponseEntity<Map<String, Integer>> getTotalUnreadCount(@CurrentUser UserPrincipal currentUser) {
     int count = messageService.getTotalUnreadCount(currentUser.getId());
-    return ResponseEntity.ok(Map.of("totalUnread", count)); //
+    return ResponseEntity.ok(Map.of("totalUnread", count));
   }
 }

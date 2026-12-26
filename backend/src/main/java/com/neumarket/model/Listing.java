@@ -3,12 +3,14 @@ package com.neumarket.model;
 import com.neumarket.enums.Category;
 import com.neumarket.enums.Condition;
 import com.neumarket.enums.ListingStatus;
+import com.neumarket.util.Paging;
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "listings")
@@ -60,8 +62,10 @@ public class Listing {
   private LocalDateTime expiresAt;
 
   // Relationships
+  // Batched: the first listing whose photos are needed also loads those of the others on the page
   @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("displayOrder ASC")
+  @BatchSize(size = Paging.MAX_PAGE_SIZE)
   @Builder.Default
   private List<ListingImage> images = new ArrayList<>();
 

@@ -1,6 +1,5 @@
 package com.neumarket.repository;
 
-import com.neumarket.enums.Role;
 import com.neumarket.model.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -31,24 +30,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   boolean existsByEmail(String email);
 
-  // Admin: Search users
-  @Query("SELECT u FROM User u WHERE " +
-      "LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
-      "LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))")
-  Page<User> searchUsers(@Param("search") String search, Pageable pageable);
-
-  // Admin: Get blocked users
-  Page<User> findByBlockedTrue(Pageable pageable);
-
-  // Admin: Get users by role
-  List<User> findByRole(Role role);
+  /** Admin: every user, or those matching the search term, which must come from LikePattern. */
+  @Query("SELECT u FROM User u WHERE :search IS NULL " +
+      "OR LOWER(u.name) LIKE :search ESCAPE '!' OR LOWER(u.email) LIKE :search ESCAPE '!'")
+  Page<User> findAllWithFilter(@Param("search") String search, Pageable pageable);
 
   // Admin: Count stats
   long countByEmailVerifiedTrue();
 
   long countByBlockedTrue();
-
-  long countByRole(Role role);
 
   @Query("SELECT COUNT(u) FROM User u WHERE u.createdAt >= :since")
   long countNewUsersSince(@Param("since") LocalDateTime since);
@@ -89,9 +79,4 @@ public interface UserRepository extends JpaRepository<User, Long> {
   @Query("UPDATE User u SET u.passwordResetCode = null, u.passwordResetCodeExpiry = null " +
       "WHERE u.passwordResetCodeExpiry < :now AND u.passwordResetCode IS NOT NULL")
   int clearExpiredPasswordResetCodes(@Param("now") LocalDateTime now);
-
-  /**
-   * Count unverified users (for stats)
-   */
-  long countByEmailVerifiedFalse();
 }

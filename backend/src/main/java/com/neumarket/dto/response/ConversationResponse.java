@@ -51,22 +51,15 @@ public class ConversationResponse {
     private String profilePicUrl;
   }
 
-  public static ConversationResponse fromEntity(Conversation conversation, Long currentUserId, int unreadCount) {
+  /** @param lastMessage the newest message, or null if there is none yet */
+  public static ConversationResponse fromEntity(
+      Conversation conversation, Long currentUserId, Message lastMessage, int unreadCount) {
     // Determine if current user is buyer or seller
     boolean isBuyer = conversation.getBuyer().getId().equals(currentUserId);
     boolean isSeller = conversation.getSeller().getId().equals(currentUserId);
 
     // The "other" participant is the one who is NOT the current user
     User otherUser = isBuyer ? conversation.getSeller() : conversation.getBuyer();
-
-    // Get last message info
-    String lastMsg = null;
-    LocalDateTime lastMsgAt = null;
-    if (!conversation.getMessages().isEmpty()) {
-      Message last = conversation.getMessages().get(conversation.getMessages().size() - 1);
-      lastMsg = last.getContent();
-      lastMsgAt = last.getCreatedAt();
-    }
 
     // Get thumbnail (first image)
     String thumbnail = conversation.getListing().getImages().isEmpty()
@@ -88,8 +81,8 @@ public class ConversationResponse {
             .name(otherUser.getName())
             .profilePicUrl(otherUser.getProfilePicUrl())
             .build())
-        .lastMessage(lastMsg)
-        .lastMessageAt(lastMsgAt)
+        .lastMessage(lastMessage != null ? lastMessage.getContent() : null)
+        .lastMessageAt(lastMessage != null ? lastMessage.getCreatedAt() : null)
         .unreadCount(unreadCount)
         .isBuyer(isBuyer)
         .isSeller(isSeller)

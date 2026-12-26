@@ -6,10 +6,10 @@ import com.neumarket.exception.ForbiddenException;
 import com.neumarket.exception.ResourceNotFoundException;
 import com.neumarket.model.Conversation;
 import com.neumarket.model.Listing;
+import com.neumarket.model.Message;
 import com.neumarket.model.User;
 import com.neumarket.repository.ConversationRepository;
 import com.neumarket.repository.ListingRepository;
-import com.neumarket.repository.MessageRepository;
 import com.neumarket.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -27,21 +28,14 @@ public class ConversationService {
   private final ConversationRepository conversationRepository;
   private final ListingRepository listingRepository;
   private final UserRepository userRepository;
-  private final MessageRepository messageRepository;
+  private final MessageService messageService;
 
   /**
    * Get all conversations for current user (inbox)
    */
   @Transactional(readOnly = true)
   public List<ConversationResponse> getUserConversations(Long userId) {
-    List<Conversation> conversations = conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId);
-
-    return conversations.stream()
-        .map(conv -> {
-          int unreadCount = messageRepository.countUnreadMessages(conv.getId(), userId);
-          return ConversationResponse.fromEntity(conv, userId, unreadCount);
-        })
-        .toList();
+    return toResponses(conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId), userId);
   }
 
   /**
@@ -63,9 +57,7 @@ public class ConversationService {
     Optional<Conversation> existing = conversationRepository.findByListingIdAndBuyerId(listingId, buyerId);
 
     if (existing.isPresent()) {
-      Conversation conv = existing.get();
-      int unreadCount = messageRepository.countUnreadMessages(conv.getId(), buyerId);
-      return ConversationResponse.fromEntity(conv, buyerId, unreadCount);
+      return toResponse(existing.get(), buyerId);
     }
 
     Listing listing = listingRepository.findNotDeletedById(listingId)
@@ -86,7 +78,7 @@ public class ConversationService {
     log.info("Conversation created: {} between buyer {} and seller {} for listing {}",
         saved.getId(), buyerId, listing.getUser().getId(), listingId);
 
-    return ConversationResponse.fromEntity(saved, buyerId, 0);
+    return ConversationResponse.fromEntity(saved, buyerId, null, 0);
   }
 
   /**
@@ -94,9 +86,7 @@ public class ConversationService {
    */
   @Transactional(readOnly = true)
   public ConversationResponse getConversation(Long conversationId, Long userId) {
-    Conversation conversation = getConversationWithAccessCheck(conversationId, userId);
-    int unreadCount = messageRepository.countUnreadMessages(conversationId, userId);
-    return ConversationResponse.fromEntity(conversation, userId, unreadCount);
+    return toResponse(getConversationWithAccessCheck(conversationId, userId), userId);
   }
 
   /**
@@ -128,13 +118,24 @@ public class ConversationService {
       throw new ForbiddenException("You can only view conversations for your own listings");
     }
 
-    List<Conversation> conversations = conversationRepository.findByListingId(listingId);
+    return toResponses(conversationRepository.findByListingId(listingId), sellerId);
+  }
+
+  private ConversationResponse toResponse(Conversation conversation, Long userId) {
+    return toResponses(List.of(conversation), userId).get(0);
+  }
+
+  private List<ConversationResponse> toResponses(List<Conversation> conversations, Long userId) {
+    List<Long> ids = conversations.stream().map(Conversation::getId).toList();
+    Map<Long, Message> newestMessages = messageService.getNewestMessages(ids);
+    Map<Long, Integer> unreadCounts = messageService.getUnreadCounts(ids, userId);
 
     return conversations.stream()
-        .map(conv -> {
-          int unreadCount = messageRepository.countUnreadMessages(conv.getId(), sellerId);
-          return ConversationResponse.fromEntity(conv, sellerId, unreadCount);
-        })
+        .map(conversation -> ConversationResponse.fromEntity(
+            conversation,
+            userId,
+            newestMessages.get(conversation.getId()),
+            unreadCounts.getOrDefault(conversation.getId(), 0)))
         .toList();
   }
 }

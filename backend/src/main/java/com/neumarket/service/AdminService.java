@@ -9,24 +9,28 @@ import com.neumarket.enums.ReportType;
 import com.neumarket.enums.Role;
 import com.neumarket.exception.BadRequestException;
 import com.neumarket.exception.ResourceNotFoundException;
+import com.neumarket.model.Conversation;
 import com.neumarket.model.Listing;
+import com.neumarket.model.Message;
 import com.neumarket.model.Report;
 import com.neumarket.model.User;
 import com.neumarket.repository.*;
+import com.neumarket.util.LikePattern;
+import com.neumarket.util.Paging;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,25 +44,17 @@ public class AdminService {
   private final MessageRepository messageRepository;
   private final MessageService messageService;
 
+  // The id settles ties, so that a row cannot appear on two pages
+  private static final Sort NEWEST_FIRST = Sort.by("createdAt", "id").descending();
+
   // ==================== USER MANAGEMENT ====================
 
   @Transactional(readOnly = true)
   public PagedResponse<AdminUserResponse> getAllUsers(String search, int page, int size) {
-    Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+    Page<User> userPage = userRepository.findAllWithFilter(
+        LikePattern.containing(search), Paging.of(page, size, NEWEST_FIRST));
 
-    Page<User> userPage;
-    if (search != null && !search.isBlank()) {
-      userPage = userRepository.searchUsers(search.trim(), pageable);
-    } else {
-      // FIX: Use standard findAll(pageable) instead of findAllByOrderByCreatedAtDesc
-      userPage = userRepository.findAll(pageable);
-    }
-
-    List<AdminUserResponse> content = userPage.getContent().stream()
-        .map(AdminUserResponse::fromEntity)
-        .toList();
-
-    return PagedResponse.from(userPage, content);
+    return PagedResponse.from(userPage, toResponses(userPage.getContent()));
   }
 
   @Transactional(readOnly = true)
@@ -66,10 +62,30 @@ public class AdminService {
     User user = userRepository.findById(userId)
         .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
-    int listingsCount = listingRepository.findByUserIdAndStatusNot(userId, ListingStatus.DELETED).size();
-    int conversationsCount = conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId).size();
+    return toResponse(user);
+  }
 
-    return AdminUserResponse.fromEntity(user, listingsCount, conversationsCount);
+  private AdminUserResponse toResponse(User user) {
+    return toResponses(List.of(user)).get(0);
+  }
+
+  /** Counts for all the users at once, so the number of queries does not depend on how many there are. */
+  private List<AdminUserResponse> toResponses(List<User> users) {
+    List<Long> ids = users.stream().map(User::getId).toList();
+    Map<Long, Integer> listings = sumById(listingRepository.countByUserIds(ids));
+    Map<Long, Integer> conversations = sumById(
+        conversationRepository.countByBuyerIds(ids), conversationRepository.countBySellerIds(ids));
+
+    return users.stream()
+        .map(user -> AdminUserResponse.fromEntity(
+            user, listings.getOrDefault(user.getId(), 0), conversations.getOrDefault(user.getId(), 0)))
+        .toList();
+  }
+
+  @SafeVarargs
+  private static Map<Long, Integer> sumById(List<CountById>... counts) {
+    return Arrays.stream(counts).flatMap(List::stream)
+        .collect(Collectors.toMap(CountById::getId, CountById::getTotal, Integer::sum));
   }
 
   @Transactional
@@ -92,7 +108,7 @@ public class AdminService {
     User saved = userRepository.save(user);
     log.info("User {} blocked by admin {} for: {}", userId, adminId, request.getReason());
 
-    return AdminUserResponse.fromEntity(saved);
+    return toResponse(saved);
   }
 
   @Transactional
@@ -111,7 +127,7 @@ public class AdminService {
     User saved = userRepository.save(user);
     log.info("User {} unblocked by admin {}", userId, adminId);
 
-    return AdminUserResponse.fromEntity(saved);
+    return toResponse(saved);
   }
 
   @Transactional
@@ -131,7 +147,7 @@ public class AdminService {
     User saved = userRepository.save(user);
     log.info("User {} promoted to admin by admin {}", userId, adminId);
 
-    return AdminUserResponse.fromEntity(saved);
+    return toResponse(saved);
   }
 
   @Transactional
@@ -151,17 +167,15 @@ public class AdminService {
     User saved = userRepository.save(user);
     log.info("User {} demoted from admin by admin {}", userId, adminId);
 
-    return AdminUserResponse.fromEntity(saved);
+    return toResponse(saved);
   }
 
   // ==================== LISTING MANAGEMENT ====================
 
   @Transactional(readOnly = true)
   public PagedResponse<ListingSummaryResponse> getAllListings(ListingStatus status, String search, int page, int size) {
-    Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-
-    // Call a unified method that can handle BOTH status and search at once
-    Page<Listing> listingPage = listingRepository.findAllWithFilters(status, search, pageable);
+    Page<Listing> listingPage = listingRepository.findAllWithFilters(
+        status, LikePattern.containing(search), Paging.of(page, size, NEWEST_FIRST));
 
     List<ListingSummaryResponse> content = listingPage.getContent().stream()
         .map(ListingSummaryResponse::fromEntity)
@@ -184,19 +198,8 @@ public class AdminService {
 
   @Transactional(readOnly = true)
   public PagedResponse<ReportResponse> getReports(ReportStatus status, ReportType type, int page, int size) {
-    Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-
-    Page<Report> reportPage;
-    if (status != null && type != null) {
-      reportPage = reportRepository.findByStatusAndReportType(status, type, pageable);
-    } else if (status != null) {
-      reportPage = reportRepository.findByStatus(status, pageable);
-    } else if (type != null) {
-      reportPage = reportRepository.findByReportType(type, pageable);
-    } else {
-      // FIX: Use standard findAll(pageable) instead of findAllByOrderByCreatedAtDesc
-      reportPage = reportRepository.findAll(pageable);
-    }
+    Page<Report> reportPage = reportRepository.findAllWithFilters(
+        status, type, Paging.of(page, size, NEWEST_FIRST));
 
     List<ReportResponse> content = reportPage.getContent().stream()
         .map(ReportResponse::fromEntity)
@@ -235,11 +238,15 @@ public class AdminService {
 
   @Transactional(readOnly = true)
   public PagedResponse<ConversationResponse> getAllConversations(int page, int size) {
-    Pageable pageable = PageRequest.of(page, size, Sort.by("updatedAt").descending());
-    Page<com.neumarket.model.Conversation> convPage = conversationRepository.findAll(pageable);
+    Page<Conversation> convPage = conversationRepository.findAll(
+        Paging.of(page, size, Sort.by("updatedAt", "id").descending()));
+
+    Map<Long, Message> newestMessages = messageService.getNewestMessages(
+        convPage.getContent().stream().map(Conversation::getId).toList());
 
     List<ConversationResponse> content = convPage.getContent().stream()
-        .map(conv -> ConversationResponse.fromEntity(conv, conv.getSeller().getId(), 0))
+        .map(conv -> ConversationResponse.fromEntity(
+            conv, conv.getSeller().getId(), newestMessages.get(conv.getId()), 0))
         .toList();
 
     return PagedResponse.from(convPage, content);

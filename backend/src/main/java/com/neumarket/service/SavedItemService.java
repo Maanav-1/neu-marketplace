@@ -31,10 +31,10 @@ public class SavedItemService {
    */
   @Transactional(readOnly = true)
   public List<SavedItemResponse> getSavedItems(Long userId) {
-    List<SavedItem> savedItems = savedItemRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    List<SavedItem> savedItems = savedItemRepository
+        .findByUserIdAndListingStatusNotOrderByCreatedAtDesc(userId, ListingStatus.DELETED);
 
     return savedItems.stream()
-        .filter(saved -> saved.getListing().getStatus() != ListingStatus.DELETED) // Filter out deleted items
         .map(SavedItemResponse::fromEntity)
         .toList();
   }

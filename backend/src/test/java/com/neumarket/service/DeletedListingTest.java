@@ -6,9 +6,6 @@ import com.neumarket.model.Listing;
 import com.neumarket.model.ListingImage;
 import com.neumarket.model.Message;
 import com.neumarket.model.User;
-import com.neumarket.repository.ConversationRepository;
-import com.neumarket.repository.ListingImageRepository;
-import com.neumarket.repository.MessageRepository;
 import com.neumarket.support.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,9 +30,6 @@ class DeletedListingTest extends IntegrationTest {
   private static final Map<String, Object> EDIT =
       Map.of("title", "New title", "price", 5, "category", "OTHER", "condition", "GOOD");
 
-  @Autowired private ConversationRepository conversations;
-  @Autowired private MessageRepository messages;
-  @Autowired private ListingImageRepository images;
 
   private User seller;
   private User buyer;

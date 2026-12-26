@@ -7,7 +7,6 @@ import com.neumarket.exception.BadRequestException;
 import com.neumarket.model.Listing;
 import com.neumarket.model.ListingImage;
 import com.neumarket.model.User;
-import com.neumarket.repository.ListingImageRepository;
 import com.neumarket.support.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +41,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ListingPhotoTest extends IntegrationTest {
 
-  @Autowired private ListingImageRepository images;
   @Autowired private ImageService imageService;
   @Autowired private ImageStorageService imageStorageService;
   @Autowired private TransactionTemplate transaction;
@@ -71,7 +69,7 @@ class ListingPhotoTest extends IntegrationTest {
   }
 
   private ListingImage savedPhoto(String blobName) {
-    return images.save(ListingImage.builder().listing(listing).imageUrl(storageUrl(blobName)).build());
+    return photo(listing, storageUrl(blobName), 1);
   }
 
   @Test

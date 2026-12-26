@@ -4,6 +4,8 @@ spring:
     active: prod
   application:
     name: neu-marketplace
+  jpa:
+    open-in-view: false # Services load all they need, so a request does not hold on to a database session
   servlet:
     multipart:
       max-file-size: 5MB
