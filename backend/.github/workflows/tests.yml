@@ -1,0 +1,45 @@
+# Runs the tests on pull requests and on every branch except main, which the deploy workflow builds.
+# Uses no secrets and deploys nothing.
+
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql: # For MigrationTest. The other tests use an in-memory database.
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'microsoft'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B clean install
+        env:
+          MIGRATION_TEST_DB_URL: jdbc:mysql://localhost:3306

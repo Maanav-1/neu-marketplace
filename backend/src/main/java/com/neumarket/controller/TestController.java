@@ -1,7 +1,5 @@
 package com.neumarket.controller;
 
-import com.neumarket.security.CurrentUser;
-import com.neumarket.security.UserPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,7 +12,7 @@ import java.util.Map;
 public class TestController {
 
   /**
-   * Public endpoint - no auth needed
+   * Answers without using the database, so an external keep-alive service can call it often
    * GET /api/test/public
    */
   @GetMapping("/public")
@@ -22,20 +20,6 @@ public class TestController {
     return ResponseEntity.ok(Map.of(
         "message", "This is a public endpoint - no authentication required",
         "status", "success"
-    ));
-  }
-
-  /**
-   * Protected endpoint - requires JWT token
-   * GET /api/test/protected
-   */
-  @GetMapping("/protected")
-  public ResponseEntity<Map<String, Object>> protectedEndpoint(@CurrentUser UserPrincipal user) {
-    return ResponseEntity.ok(Map.of(
-        "message", "This is a protected endpoint - you are authenticated!",
-        "userId", user.getId(),
-        "email", user.getEmail(),
-        "name", user.getName()
     ));
   }
 }

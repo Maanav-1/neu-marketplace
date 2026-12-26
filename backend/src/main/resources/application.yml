@@ -27,6 +27,21 @@ server:
     # Read the rest of a rejected upload, so the browser gets the 413 instead of a dropped connection
     max-swallow-size: 50MB
 
+# Only /actuator/health is available. It is public and says just UP or DOWN.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false # The marketplace still works while emails cannot be sent
+
 jwt:
   secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION:3600000}

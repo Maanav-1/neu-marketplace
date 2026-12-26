@@ -51,7 +51,7 @@ public class SecurityConfig {
             // Lets the server's own error page (e.g. a 500) through instead of turning it into a 401
             .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
             .requestMatchers("/api/auth/change-password").authenticated()
-            .requestMatchers("/api/auth/**", "/oauth2/**", "/api/test/public").permitAll()
+            .requestMatchers("/api/auth/**", "/oauth2/**", "/api/test/public", "/actuator/health").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/listings/**").permitAll()
             .anyRequest().authenticated()
         )
