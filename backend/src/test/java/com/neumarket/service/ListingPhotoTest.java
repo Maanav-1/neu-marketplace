@@ -8,6 +8,7 @@ import com.neumarket.model.Listing;
 import com.neumarket.model.ListingImage;
 import com.neumarket.model.User;
 import com.neumarket.support.IntegrationTest;
+import com.neumarket.support.TestPhotos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
@@ -57,7 +59,7 @@ class ListingPhotoTest extends IntegrationTest {
   }
 
   private static MockMultipartFile photo() {
-    return new MockMultipartFile("files", "photo.jpg", "image/jpeg", new byte[]{1, 2, 3});
+    return new MockMultipartFile("files", "photo.jpg", "image/jpeg", TestPhotos.jpeg());
   }
 
   private ResultActions upload(MockMultipartFile... files) throws Exception {
@@ -112,10 +114,34 @@ class ListingPhotoTest extends IntegrationTest {
   }
 
   @Test
-  void anInvalidFileStopsTheWholeUploadBeforeItStarts() throws Exception {
-    MockMultipartFile text = new MockMultipartFile("files", "notes.txt", "text/plain", new byte[]{1});
+  void aFileThatOnlyClaimsToBeAPhotoStopsTheWholeUploadBeforeItStarts() throws Exception {
+    MockMultipartFile page = new MockMultipartFile("files", "photo.jpg", "image/jpeg", "<html>".getBytes());
 
-    upload(photo(), text).andExpect(status().isBadRequest());
+    upload(photo(), page).andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Invalid file type. Allowed: JPEG, PNG, WebP"));
+
+    assertThat(images.count()).isZero();
+    verifyNoInteractions(blobContainer);
+  }
+
+  @Test
+  void theServerChoosesTheStoredNameAndType() throws Exception {
+    byte[] png = TestPhotos.encode(TestPhotos.fourColours(10, 10), "png");
+
+    upload(new MockMultipartFile("files", "../page.html", "text/html", png)).andExpect(status().isCreated());
+
+    String blobName = storage.keySet().iterator().next();
+    assertThat(blobName).matches("listing-" + listing.getId() + "/[0-9a-f-]{36}\\.jpg");
+    verify(storage.get(blobName)).uploadWithResponse(
+        argThat((BlobParallelUploadOptions options) -> options.getHeaders().getContentType().equals("image/jpeg")),
+        isNull(), isNull());
+  }
+
+  @Test
+  void aStrangerCannotUpload() throws Exception {
+    owner = verifiedUser("other@example.com");
+
+    upload(photo()).andExpect(status().isForbidden());
 
     verifyNoInteractions(blobContainer);
   }

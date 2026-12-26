@@ -1,11 +1,11 @@
 package com.neumarket.service;
 
+import com.azure.core.util.BinaryData;
 import com.azure.storage.blob.BlobClient;
 import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobUrlParts;
 import com.azure.storage.blob.models.BlobHttpHeaders;
 import com.azure.storage.blob.options.BlobParallelUploadOptions;
-import com.neumarket.exception.BadRequestException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,9 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 
 /**
  * Stores photo files in Azure Blob Storage and keeps them in step with the database. Storage
@@ -35,10 +33,10 @@ public class ImageStorageService {
   private String containerName;
 
   /**
-   * Uploads a file and returns its public URL.
+   * Uploads a photo and returns its public URL.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public String upload(MultipartFile file, String filename) {
+  public String uploadJpeg(byte[] photo, String filename) {
     if (blobContainerClient == null) {
       return "https://placeholder.com/images/" + filename;
     }
@@ -48,22 +46,13 @@ public class ImageStorageService {
     // Registered before uploading, so a file left behind by a half-finished upload is removed too
     deleteIfRolledBack(url);
 
-    try {
-      BlobHttpHeaders headers = new BlobHttpHeaders()
-          .setContentType(file.getContentType())
-          .setCacheControl("public, max-age=2592000, immutable");
-
-      blobClient.uploadWithResponse(
-          new BlobParallelUploadOptions(file.getInputStream(), file.getSize()).setHeaders(headers),
-          null,
-          null
-      );
-      log.info("Uploaded image: {}", filename);
-      return url;
-    } catch (IOException e) {
-      log.error("Failed to upload image to Azure", e);
-      throw new BadRequestException("Failed to upload image");
-    }
+    BlobHttpHeaders headers = new BlobHttpHeaders()
+        .setContentType("image/jpeg")
+        .setCacheControl("public, max-age=2592000, immutable");
+    blobClient.uploadWithResponse(
+        new BlobParallelUploadOptions(BinaryData.fromBytes(photo)).setHeaders(headers), null, null);
+    log.info("Uploaded image: {}", filename);
+    return url;
   }
 
   /**

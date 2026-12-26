@@ -19,6 +19,8 @@
         <azure-storage-blob.version>12.37.3</azure-storage-blob.version>
         <!-- Versioned separately from Flyway: 10.18.0 is the release made for Flyway 11.7 -->
         <flyway-database-tidb.version>10.18.0</flyway-database-tidb.version>
+        <imageio-webp.version>3.15.3</imageio-webp.version>
+        <metadata-extractor.version>2.22.0</metadata-extractor.version>
         <jjwt.version>0.13.0</jjwt.version>
     </properties>
 
@@ -53,6 +55,18 @@
             <groupId>com.azure</groupId>
             <artifactId>azure-storage-blob</artifactId>
             <version>${azure-storage-blob.version}</version>
+        </dependency>
+
+        <!-- Photos: the JDK cannot read WebP or EXIF data -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${imageio-webp.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.drewnoakes</groupId>
+            <artifactId>metadata-extractor</artifactId>
+            <version>${metadata-extractor.version}</version>
         </dependency>
 
         <dependency>

@@ -5,6 +5,7 @@ import com.neumarket.enums.ListingStatus;
 import com.neumarket.exception.BadRequestException;
 import com.neumarket.exception.ForbiddenException;
 import com.neumarket.exception.ResourceNotFoundException;
+import com.neumarket.image.ImageProcessor;
 import com.neumarket.model.Listing;
 import com.neumarket.model.ListingImage;
 import com.neumarket.repository.ListingImageRepository;
@@ -14,11 +15,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -29,6 +33,8 @@ public class ImageService {
   private final ListingRepository listingRepository;
   private final ListingImageRepository listingImageRepository;
   private final ImageStorageService imageStorageService;
+  private final ImageProcessor imageProcessor;
+  private final TransactionTemplate transactionTemplate;
 
   @Value("${app.images.max-file-size-mb:5}")
   private int maxFileSizeMb;
@@ -36,31 +42,29 @@ public class ImageService {
   @Value("${app.images.max-per-listing:5}")
   private int maxPerListing;
 
-  private static final List<String> ALLOWED_CONTENT_TYPES = Arrays.asList(
-      "image/jpeg", "image/jpg", "image/png", "image/webp"
-  );
-
-  @Transactional
   public List<ListingResponse.ImageResponse> uploadImages(Long listingId, List<MultipartFile> files, Long userId) {
+    // Checked again below with the listing locked. Checking first avoids processing photos for nothing.
+    checkOwner(listingRepository.findNotDeletedById(listingId), listingId, userId);
+    checkPhotoLimit(files.size());
+    files.forEach(this::validateFile);
+
+    // Slow, so it is done before the transaction takes a database connection and locks the listing
+    List<byte[]> photos = files.stream().map(this::process).toList();
+
+    return transactionTemplate.execute(status -> storePhotos(listingId, photos, userId));
+  }
+
+  private List<ListingResponse.ImageResponse> storePhotos(Long listingId, List<byte[]> photos, Long userId) {
     // Locked, so two uploads at the same time cannot both pass the photo limit
-    Listing listing = listingRepository.findNotDeletedByIdForUpdate(listingId)
-        .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
-
-    if (!listing.getUser().getId().equals(userId)) {
-      throw new ForbiddenException("You can only upload images to your own listings");
-    }
-
+    Listing listing = checkOwner(listingRepository.findNotDeletedByIdForUpdate(listingId), listingId, userId);
     List<ListingImage> existing = listingImageRepository.findByListingIdForUpdate(listingId);
-    if (existing.size() + files.size() > maxPerListing) {
-      throw new BadRequestException("A listing can have at most " + maxPerListing + " photos");
-    }
-    files.forEach(this::validateFile); // All of them before uploading any
+    checkPhotoLimit(existing.size() + photos.size());
 
     List<ListingResponse.ImageResponse> uploadedImages = new ArrayList<>();
     int displayOrder = existing.stream().mapToInt(ListingImage::getDisplayOrder).max().orElse(0);
 
-    for (MultipartFile file : files) {
-      String imageUrl = imageStorageService.upload(file, generateFilename(file, listingId));
+    for (byte[] photo : photos) {
+      String imageUrl = imageStorageService.uploadJpeg(photo, "listing-" + listingId + "/" + UUID.randomUUID() + ".jpg");
       displayOrder++;
 
       ListingImage image = ListingImage.builder()
@@ -95,28 +99,35 @@ public class ImageService {
     log.info("Image deleted: {}", imageId);
   }
 
+  private Listing checkOwner(Optional<Listing> found, Long listingId, Long userId) {
+    Listing listing = found.orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingId));
+    if (!listing.getUser().getId().equals(userId)) {
+      throw new ForbiddenException("You can only upload images to your own listings");
+    }
+    return listing;
+  }
+
+  private void checkPhotoLimit(int count) {
+    if (count > maxPerListing) {
+      throw new BadRequestException("A listing can have at most " + maxPerListing + " photos");
+    }
+  }
+
   private void validateFile(MultipartFile file) {
     if (file.isEmpty()) {
       throw new BadRequestException("File is empty");
     }
-
     long maxBytes = (long) maxFileSizeMb * 1024 * 1024;
     if (file.getSize() > maxBytes) {
       throw new BadRequestException("File size exceeds maximum limit of " + maxFileSizeMb + "MB");
     }
-
-    String contentType = file.getContentType();
-    if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase())) {
-      throw new BadRequestException("Invalid file type. Allowed: JPEG, PNG, WebP");
-    }
   }
 
-  private String generateFilename(MultipartFile file, Long listingId) {
-    String originalFilename = file.getOriginalFilename();
-    String extension = "";
-    if (originalFilename != null && originalFilename.contains(".")) {
-      extension = originalFilename.substring(originalFilename.lastIndexOf("."));
+  private byte[] process(MultipartFile file) {
+    try {
+      return imageProcessor.toStoredJpeg(file.getBytes());
+    } catch (IOException e) {
+      throw new UncheckedIOException("Could not read the uploaded file", e);
     }
-    return "listing-" + listingId + "/" + UUID.randomUUID() + extension;
   }
 }
