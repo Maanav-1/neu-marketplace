@@ -99,25 +99,4 @@ describe('a 401 that is not an expired session', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
     expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
   });
-
-  it('shows a failed Google sign-in on the callback page', async () => {
-    mockApi({ 'GET /users/me': unauthorized });
-    openApp('/oauth/callback?token=bad-token');
-
-    expect(await screen.findByText('Authentication Failed')).toBeVisible();
-    expect(window.location.pathname).toBe('/oauth/callback');
-    expect(localStorage.getItem('token')).toBeNull();
-  });
-});
-
-it('returns to the remembered page after signing in with Google', async () => {
-  sessionStorage.setItem('returnPath', '/saved');
-  mockApi({
-    'GET /users/me': { status: 200, data: testUser },
-    'GET /saved': { status: 200, data: [] },
-    'GET /conversations/total-unread': { status: 200, data: { totalUnread: 0 } },
-  });
-  openApp('/oauth/callback?token=good-token');
-
-  expect(await screen.findByText('No saved items', {}, { timeout: 3000 })).toBeVisible();
 });

@@ -15,6 +15,7 @@ const PUBLIC_AUTH_PATHS = [
   '/auth/resend-code',
   '/auth/forgot-password',
   '/auth/reset-password',
+  '/auth/oauth/exchange',
 ];
 
 api.interceptors.request.use((config) => {

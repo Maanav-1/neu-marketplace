@@ -38,6 +38,9 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
 export function getSignInErrorMessage(code: string): string {
   const reason = code.toLowerCase();
   if (reason.includes('blocked')) return 'Your account has been blocked. Please contact support.';
+  if (reason.includes('email_not_verified')) {
+    return "Google hasn't verified this email address yet. Verify it with Google, or sign up with a password.";
+  }
   if (reason.includes('disabled')) return 'Your account has been disabled.';
   return "We couldn't complete your sign-in. Please try again.";
 }
