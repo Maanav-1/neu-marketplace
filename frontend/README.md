@@ -1,6 +1,6 @@
 # NEU Marketplace (frontend)
 
-A marketplace where Northeastern University students can buy and sell second-hand items and arrange the handover in a built-in chat. This repository is the React web app. It talks to a separate Spring Boot REST API.
+A marketplace built with Northeastern University students in mind, for buying and selling second-hand items and arranging the handover in a built-in chat. Anyone with a verified email address can join. This repository is the React web app. It talks to a separate Spring Boot REST API.
 
 This is an independent student project and is not affiliated with the university.
 
