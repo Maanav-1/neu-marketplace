@@ -9,6 +9,8 @@ export interface User {
   profilePicUrl?: string;
   emailVerified: boolean;
   role: 'USER' | 'ADMIN';
+  /** Only in the profile (/users/me), not in the login response. */
+  phone?: string | null;
 }
 
 export interface SavedItem {

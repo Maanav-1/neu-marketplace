@@ -3,21 +3,26 @@ import { UserCircle, Loader2, Lock } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
 import { getErrorMessage } from '@/lib/errors';
+import { useLoad } from '@/hooks/useLoad';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import type { User } from '@/types';
+
+const loadProfile = async () => (await api.get<User>('/users/me')).data;
 
 export default function Profile() {
   const { user, setAuth, isOAuthUser } = useAuthStore();
   const { toast } = useToast();
 
+  const { data: profile, loading, setData: setProfile } = useLoad(loadProfile, '');
+
   const [updating, setUpdating] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
-  const [editData, setEditData] = useState({
-    name: user?.name || '',
-    phone: ''
-  });
+  // `phone` stays undefined until it is edited, and is then left out of the request, so saving
+  // the name can never erase a stored number
+  const [editData, setEditData] = useState<{ name: string; phone?: string }>({ name: user?.name || '' });
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -29,9 +34,10 @@ export default function Profile() {
     e.preventDefault();
     setUpdating(true);
     try {
-      const { data } = await api.put('/users/me', editData);
+      const { data } = await api.put<User>('/users/me', editData);
       const token = localStorage.getItem('token') || '';
       setAuth(data, token);
+      setProfile(data);
       toast({ title: "Saved", description: "Your profile has been updated." });
     } catch (err) {
       toast({ variant: "destructive", title: "Couldn't save changes", description: getErrorMessage(err) });
@@ -118,7 +124,8 @@ export default function Profile() {
             <label htmlFor="phone" className="text-sm font-medium text-gray-700">Phone</label>
             <Input
               id="phone"
-              value={editData.phone}
+              value={editData.phone ?? profile?.phone ?? ''}
+              disabled={loading}
               onChange={e => setEditData({ ...editData, phone: e.target.value })}
               className="bg-white border-gray-200 h-10 focus:border-gray-400 focus:ring-0"
               placeholder="+1 (617) 000-0000"
