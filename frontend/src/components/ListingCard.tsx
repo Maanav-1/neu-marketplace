@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { formatPrice } from '@/lib/utils';
 import type { Listing } from '@/types';
 import { Clock } from 'lucide-react';
 
@@ -57,7 +58,7 @@ export default function ListingCard({ item, priority = false }: ListingCardProps
               {item.title}
             </h3>
             <span className="text-sm font-semibold text-black shrink-0">
-              ${item.price}
+              {formatPrice(item.price)}
             </span>
           </div>
           <div className="flex items-center gap-2">

@@ -20,6 +20,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useLoad } from '@/hooks/useLoad';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
+import { formatPrice } from '@/lib/utils';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import LoadError from '@/components/LoadError';
 import ReportModal from '@/components/ReportModal';
@@ -222,7 +223,7 @@ export default function ListingDetail() {
           {/* Title & Price */}
           <div>
             <h1 className="text-2xl font-semibold text-black">{listing.title}</h1>
-            <p className="text-2xl font-semibold text-black mt-2">${listing.price}</p>
+            <p className="text-2xl font-semibold text-black mt-2">{formatPrice(listing.price)}</p>
           </div>
 
           {/* Seller Card */}
