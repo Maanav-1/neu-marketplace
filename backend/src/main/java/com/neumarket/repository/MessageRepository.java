@@ -8,8 +8,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface MessageRepository extends JpaRepository<Message, Long> {
@@ -18,6 +20,17 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
   @EntityGraph(attributePaths = "sender")
   List<Message> findByConversationIdOrderByCreatedAtAscIdAsc(Long conversationId);
+
+  Optional<Message> findByIdAndConversationId(Long id, Long conversationId);
+
+  @EntityGraph(attributePaths = "sender")
+  @Query("SELECT m FROM Message m WHERE m.conversation.id = :conversationId " +
+      "AND m.createdAt >= :since AND m.id <> :excludedId " +
+      "ORDER BY m.createdAt, m.id")
+  List<Message> findSince(
+      @Param("conversationId") Long conversationId,
+      @Param("since") LocalDateTime since,
+      @Param("excludedId") Long excludedId);
 
   /** What the other person wrote that this user has not seen yet. */
   @Query("SELECT m.id FROM Message m " +

@@ -17,9 +17,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -32,18 +34,37 @@ public class MessageService {
   private final MessageRepository messageRepository;
   private final ConversationRepository conversationRepository;
   private final UserRepository userRepository;
-
+
+  // How far back polling looks before the caller's newest message
+  private static final Duration POLL_OVERLAP = Duration.ofSeconds(5);
+
   /**
    * Get the messages in a conversation and mark the other person's as read
+   *
+   * @param afterId the newest message the caller already has, or null to get the whole conversation
+   * @return with afterId, the messages from slightly before that one onwards. A few may be repeats,
+   *     so the caller has to merge them by id.
    */
   @Transactional
-  public List<ChatMessageResponse> getMessages(Long conversationId, Long userId) {
+  public List<ChatMessageResponse> getMessages(Long conversationId, Long afterId, Long userId) {
     getConversationWithAccessCheck(conversationId, userId);
     markIncomingAsRead(conversationId, userId);
 
-    return messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(conversationId).stream()
+    return findMessages(conversationId, afterId).stream()
         .map(msg -> ChatMessageResponse.fromEntity(msg, userId))
         .toList();
+  }
+
+  /**
+   * Compares times and not ids: each TiDB server hands out ids from its own batch, so a newer
+   * message can have a smaller id. The overlap catches messages that were saved slightly late.
+   */
+  private List<Message> findMessages(Long conversationId, Long afterId) {
+    return Optional.ofNullable(afterId)
+        .flatMap(id -> messageRepository.findByIdAndConversationId(id, conversationId))
+        .map(last -> messageRepository.findSince(
+            conversationId, last.getCreatedAt().minus(POLL_OVERLAP), last.getId()))
+        .orElseGet(() -> messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(conversationId));
   }
 
   /**

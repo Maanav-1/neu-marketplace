@@ -62,15 +62,17 @@ public class ConversationController {
   }
 
   /**
-   * Get messages in a conversation
+   * Get messages in a conversation, or only the recent ones when polling: afterId is the newest
+   * message the caller already has
    * GET /api/conversations/{id}/messages?afterId=123
    */
   @GetMapping("/{id}/messages")
   public ResponseEntity<List<ChatMessageResponse>> getMessages(
       @PathVariable Long id,
+      @RequestParam(required = false) Long afterId,
       @CurrentUser UserPrincipal currentUser) {
 
-    List<ChatMessageResponse> messages = messageService.getMessages(id, currentUser.getId());
+    List<ChatMessageResponse> messages = messageService.getMessages(id, afterId, currentUser.getId());
     return ResponseEntity.ok(messages);
   }
 
