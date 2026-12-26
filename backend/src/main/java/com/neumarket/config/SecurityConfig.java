@@ -7,13 +7,16 @@ import com.neumarket.security.oauth2.OAuth2AuthenticationFailureHandler;
 import com.neumarket.security.oauth2.OAuth2AuthenticationSuccessHandler;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -63,6 +66,13 @@ public class SecurityConfig {
 
     http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
     return http.build();
+  }
+
+  // Opens /h2-console, which only exists in development. It is where emailed codes can be looked up.
+  @Bean
+  @Profile("dev")
+  public WebSecurityCustomizer allowH2Console() {
+    return web -> web.ignoring().requestMatchers(PathRequest.toH2Console());
   }
 
   @Bean
