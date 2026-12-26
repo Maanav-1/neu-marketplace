@@ -242,11 +242,11 @@ public class ListingService {
     // 2. Use the length of the 'cleaned' string for the safe substring
     String base = cleaned.substring(0, Math.min(cleaned.length(), 40));
 
-    String randomSuffix = RandomStringUtils.randomAlphanumeric(6).toLowerCase();
+    String randomSuffix = RandomStringUtils.secure().nextAlphanumeric(6).toLowerCase();
     String slug = base + "-" + randomSuffix;
 
     while (listingRepository.existsBySlug(slug)) {
-      randomSuffix = RandomStringUtils.randomAlphanumeric(6).toLowerCase();
+      randomSuffix = RandomStringUtils.secure().nextAlphanumeric(6).toLowerCase();
       slug = base + "-" + randomSuffix;
     }
 
