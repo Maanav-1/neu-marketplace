@@ -56,7 +56,32 @@ describe('Signup', () => {
     await userEvent.type(screen.getByPlaceholderText('000000'), '123456{Enter}');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Verification code expired');
+    // The password is not known here, so it must be left out
     expect(JSON.parse(server.calls('POST /auth/verify')[0].data)).toEqual({ email: unverifiedUser.email, code: '123456' });
+  });
+
+  it('can resend the code, and verifies a new account with the password that was just chosen', async () => {
+    const server = mockApi({
+      'POST /auth/signup': { status: 201 },
+      'POST /auth/resend-code': { status: 200 },
+      'POST /auth/verify': { status: 200, data: { user: testUser, token: 'token' } },
+    });
+    renderPage(<Signup />, { path: '/signup' });
+    await userEvent.type(screen.getByPlaceholderText('Your name'), 'Sam');
+    await userEvent.type(screen.getByPlaceholderText('you@email.com'), 'sam@example.com');
+    await userEvent.type(screen.getByPlaceholderText('••••••••'), 'my-password{Enter}');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend code' }));
+    expect(await screen.findByText(/a new 6-digit code is on its way/)).toBeVisible();
+    expect(server.calls('POST /auth/resend-code')[0].params).toEqual({ email: 'sam@example.com' });
+
+    await userEvent.type(screen.getByPlaceholderText('000000'), '123456{Enter}');
+    expect(await screen.findByText('Opened /')).toBeVisible();
+    expect(JSON.parse(server.calls('POST /auth/verify')[0].data)).toEqual({
+      email: 'sam@example.com',
+      code: '123456',
+      password: 'my-password',
+    });
   });
 
   it('can resend the code from the banner', async () => {

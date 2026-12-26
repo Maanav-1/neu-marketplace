@@ -16,6 +16,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { startGoogleLogin } from '@/lib/returnPath';
 import FormAlert from '@/components/FormAlert';
 import { useToast } from '@/hooks/use-toast';
+import { useResendCode } from '@/hooks/useResendCode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -34,6 +35,7 @@ export default function Signup() {
   const [verificationCode, setVerificationCode] = useState('');
 
   const { toast } = useToast();
+  const { resendCode, resending } = useResendCode();
   const navigate = useNavigate();
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -61,7 +63,10 @@ export default function Signup() {
     try {
       const { data } = await api.post('/auth/verify', {
         email: formData.email,
-        code: verificationCode
+        code: verificationCode,
+        // Confirms the password chosen on this page, in case someone else signed up with this email.
+        // It is only known right after signing up, and undefined fields are left out of the request.
+        password: formData.password || undefined
       });
 
       setAuth(data.user, data.token);
@@ -240,6 +245,15 @@ export default function Signup() {
                   disabled={loading || verificationCode.length < 6}
                 >
                   {loading ? <Loader2 className="animate-spin h-4 w-4" /> : "Verify"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full border-gray-200 hover:bg-gray-50 font-medium h-10"
+                  onClick={() => resendCode(formData.email)}
+                  disabled={resending}
+                >
+                  {resending ? <Loader2 className="animate-spin h-4 w-4" /> : "Resend code"}
                 </Button>
                 <button
                   type="button"
