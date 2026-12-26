@@ -1,4 +1,10 @@
 import api from '@/api/client';
+import type { Listing } from '@/types';
+
+export async function fetchListing(slug: string) {
+  const { data } = await api.get<Listing>(`/listings/${slug}`);
+  return data;
+}
 
 export async function uploadPhotos(listingId: number, photos: File[]) {
   const formData = new FormData();

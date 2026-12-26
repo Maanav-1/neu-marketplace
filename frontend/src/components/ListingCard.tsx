@@ -2,7 +2,14 @@ import { Link } from 'react-router-dom';
 import type { Listing } from '@/types';
 import { Clock } from 'lucide-react';
 
-export default function ListingCard({ item }: { item: Listing }) {
+interface ListingCardProps {
+  item: Listing;
+  /** Set for the cards visible when the page opens, so their images don't wait to be lazy-loaded. */
+  priority?: boolean;
+}
+
+export default function ListingCard({ item, priority = false }: ListingCardProps) {
+  const imageUrl = item.thumbnailUrl ?? item.images?.[0]?.imageUrl;
   const expiresAt = new Date(item.expiresAt);
   const now = new Date();
   const diffDays = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
@@ -13,15 +20,10 @@ export default function ListingCard({ item }: { item: Listing }) {
       <div className="group">
         {/* Image Container */}
         <div className="aspect-square relative overflow-hidden rounded-lg bg-gray-100 border border-gray-200 mb-3">
-          {item.thumbnailUrl ? (
+          {imageUrl ? (
             <img
-              src={item.thumbnailUrl}
-              className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
-              alt={item.title}
-            />
-          ) : item.images && item.images[0] ? (
-            <img
-              src={item.images[0].imageUrl}
+              src={imageUrl}
+              loading={priority ? 'eager' : 'lazy'}
               className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
               alt={item.title}
             />

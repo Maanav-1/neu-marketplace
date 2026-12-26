@@ -1,60 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, Loader2, RefreshCw, CheckCircle2, Plus } from 'lucide-react';
 import api from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { useLoad } from '@/hooks/useLoad';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import ConfirmDialog from '@/components/ConfirmDialog';
 import ListingCard from '@/components/ListingCard';
 import LoadError from '@/components/LoadError';
+import Spinner from '@/components/Spinner';
 import type { Listing } from '@/types';
 
 export default function MyListings() {
     const { user } = useAuthStore();
     const { toast } = useToast();
 
-    const [myListings, setMyListings] = useState<Listing[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const userId = user?.id;
+    const loadListings = useCallback(async () => (await api.get<Listing[]>(`/users/${userId}/listings`)).data, [userId]);
+    const { data: myListings = [], error, loading, reload } = useLoad(
+        loadListings,
+        "We couldn't load your listings. Please try again.",
+    );
     const [bumpingId, setBumpingId] = useState<number | null>(null);
     const [markingSoldId, setMarkingSoldId] = useState<number | null>(null);
-
-    const fetchListings = useCallback(async () => {
-        if (!user) return;
-        try {
-            setLoading(true);
-            setError('');
-            const { data } = await api.get(`/users/${user.id}/listings`);
-            setMyListings(data);
-        } catch (err) {
-            setError(getErrorMessage(err, "We couldn't load your listings. Please try again."));
-        } finally {
-            setLoading(false);
-        }
-    }, [user]);
-
-    useEffect(() => {
-        fetchListings();
-    }, [fetchListings]);
 
     const handleMarkAsSold = async (listingId: number) => {
         setMarkingSoldId(listingId);
         try {
             await api.patch(`/listings/${listingId}/sold`);
             toast({ title: "Done", description: "Item marked as sold." });
-            fetchListings();
+            reload();
         } catch (err) {
             toast({ variant: "destructive", title: "Couldn't mark as sold", description: getErrorMessage(err) });
         } finally {
@@ -67,7 +44,7 @@ export default function MyListings() {
         try {
             await api.patch(`/listings/${listingId}/bump`);
             toast({ title: "Renewed successfully!", description: "Your post is now 'new' again and expires in 10 years." });
-            fetchListings();
+            reload();
         } catch (err) {
             toast({ variant: "destructive", title: "Couldn't renew", description: getErrorMessage(err) });
         } finally {
@@ -75,33 +52,27 @@ export default function MyListings() {
         }
     };
 
-    if (!user) return null;
-
     return (
         <div className="max-w-5xl mx-auto py-8">
             <div className="flex items-center justify-between mb-8">
                 <div>
                     <h1 className="text-2xl font-semibold text-black">Your Listings</h1>
-                    {!error && <p className="text-gray-500 text-sm mt-0.5">{myListings.length} items</p>}
+                    {!loading && !error && <p className="text-gray-500 text-sm mt-0.5">{myListings.length} items</p>}
                 </div>
-                <Link to="/create">
-                    <Button className="bg-black hover:bg-gray-800 text-white h-9 text-sm">
-                        <Plus className="mr-1.5 h-4 w-4" /> New Listing
-                    </Button>
-                </Link>
+                <Button asChild className="bg-black hover:bg-gray-800 text-white h-9 text-sm">
+                    <Link to="/create"><Plus className="mr-1.5 h-4 w-4" /> New Listing</Link>
+                </Button>
             </div>
 
             {loading ? (
-                <div className="flex justify-center py-20">
-                    <Loader2 className="animate-spin text-gray-400 h-6 w-6" />
-                </div>
+                <Spinner />
             ) : error ? (
-                <LoadError message={error} onRetry={fetchListings} />
+                <LoadError message={error} onRetry={reload} />
             ) : myListings.length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {myListings.map(item => (
+                    {myListings.map((item, i) => (
                         <div key={item.id} className="group space-y-2">
-                            <ListingCard item={item} />
+                            <ListingCard item={item} priority={i < 8} />
 
                             {/* Action Buttons */}
                             <div className="flex gap-1.5">
@@ -113,33 +84,21 @@ export default function MyListings() {
                                     {bumpingId === item.id ? <Loader2 className="animate-spin h-3 w-3" /> : <><RefreshCw size={10} /> Renew</>}
                                 </button>
 
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
+                                <ConfirmDialog
+                                    trigger={
                                         <button
                                             disabled={markingSoldId === item.id || item.status === 'SOLD'}
+                                            aria-label={item.status === 'SOLD' ? 'Sold' : undefined}
                                             className="flex-1 h-7 text-xs font-medium border border-gray-200 rounded bg-white hover:bg-gray-50 disabled:opacity-50 flex items-center justify-center gap-1 transition-colors"
                                         >
                                             {item.status === 'SOLD' ? <CheckCircle2 size={10} /> : "Sold?"}
                                         </button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent className="bg-white border-gray-200">
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Mark as Sold?</AlertDialogTitle>
-                                            <AlertDialogDescription className="text-gray-500">
-                                                This will hide it from search but keep it in your history.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel className="border-gray-200">Cancel</AlertDialogCancel>
-                                            <AlertDialogAction
-                                                onClick={() => handleMarkAsSold(item.id)}
-                                                className="bg-black hover:bg-gray-800 text-white"
-                                            >
-                                                Confirm
-                                            </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
+                                    }
+                                    title="Mark as Sold?"
+                                    description="This will hide it from search but keep it in your history."
+                                    confirmLabel="Confirm"
+                                    onConfirm={() => handleMarkAsSold(item.id)}
+                                />
                             </div>
                         </div>
                     ))}
@@ -149,9 +108,9 @@ export default function MyListings() {
                     <Package className="h-10 w-10 text-gray-300 mx-auto mb-3" />
                     <p className="text-gray-600 font-medium">No listings yet</p>
                     <p className="text-gray-400 text-sm mt-1">Create your first listing to start selling</p>
-                    <Link to="/create">
-                        <Button className="mt-4 bg-black hover:bg-gray-800 text-white h-9 text-sm">Create Listing</Button>
-                    </Link>
+                    <Button asChild className="mt-4 bg-black hover:bg-gray-800 text-white h-9 text-sm">
+                        <Link to="/create">Create Listing</Link>
+                    </Button>
                 </div>
             )}
         </div>

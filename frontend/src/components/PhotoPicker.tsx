@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import FormAlert from '@/components/FormAlert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { addPhotos, MAX_PHOTOS, PHOTO_TYPES } from '@/lib/photos';
 import type { ListingImage } from '@/types';
 
@@ -55,27 +45,18 @@ export default function PhotoPicker({ photos, onChange, savedPhotos = [], onDele
         {savedPhotos.map((photo, i) => (
           <div key={photo.id} className={tileClass}>
             <img src={photo.imageUrl} className="object-cover w-full h-full" alt={`Saved photo ${i + 1}`} />
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
+            <ConfirmDialog
+              trigger={
                 <button type="button" disabled={disabled} aria-label={`Delete saved photo ${i + 1}`} className={removeButtonClass}>
                   <X size={12} className="text-gray-600" />
                 </button>
-              </AlertDialogTrigger>
-              <AlertDialogContent className="bg-white border-gray-200">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    It will be removed from your listing right away. This cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel className="border-gray-200">Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => onDeleteSaved?.(photo)} className="bg-red-600 hover:bg-red-700 text-white">
-                    Delete photo
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              }
+              title="Delete this photo?"
+              description="It will be removed from your listing right away. This cannot be undone."
+              confirmLabel="Delete photo"
+              onConfirm={() => onDeleteSaved?.(photo)}
+              destructive
+            />
           </div>
         ))}
 

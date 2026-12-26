@@ -96,16 +96,18 @@ export default function Profile() {
         <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wide">Profile</h2>
         <form onSubmit={handleUpdate} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Name</label>
+            <label htmlFor="name" className="text-sm font-medium text-gray-700">Name</label>
             <Input
+              id="name"
               value={editData.name}
               onChange={e => setEditData({ ...editData, name: e.target.value })}
               className="bg-white border-gray-200 h-10 focus:border-gray-400 focus:ring-0"
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Email</label>
+            <label htmlFor="email" className="text-sm font-medium text-gray-700">Email</label>
             <Input
+              id="email"
               value={user.email}
               disabled
               className="bg-gray-50 border-gray-200 h-10 text-gray-500"
@@ -113,8 +115,9 @@ export default function Profile() {
             <p className="text-xs text-gray-400">Email cannot be changed</p>
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Phone</label>
+            <label htmlFor="phone" className="text-sm font-medium text-gray-700">Phone</label>
             <Input
+              id="phone"
               value={editData.phone}
               onChange={e => setEditData({ ...editData, phone: e.target.value })}
               className="bg-white border-gray-200 h-10 focus:border-gray-400 focus:ring-0"
@@ -135,8 +138,9 @@ export default function Profile() {
           </h2>
           <form onSubmit={handlePasswordUpdate} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Current Password</label>
+              <label htmlFor="current-password" className="text-sm font-medium text-gray-700">Current Password</label>
               <Input
+                id="current-password"
                 type="password"
                 value={passwordData.currentPassword}
                 onChange={e => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
@@ -145,8 +149,9 @@ export default function Profile() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">New Password</label>
+              <label htmlFor="new-password" className="text-sm font-medium text-gray-700">New Password</label>
               <Input
+                id="new-password"
                 type="password"
                 value={passwordData.newPassword}
                 onChange={e => setPasswordData({ ...passwordData, newPassword: e.target.value })}
@@ -155,8 +160,9 @@ export default function Profile() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Confirm New Password</label>
+              <label htmlFor="confirm-password" className="text-sm font-medium text-gray-700">Confirm New Password</label>
               <Input
+                id="confirm-password"
                 type="password"
                 value={passwordData.confirmPassword}
                 onChange={e => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}

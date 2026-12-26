@@ -7,21 +7,26 @@ import {
     ChefHat,
     Gift,
     Layers,
+    type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Category } from '@/types';
+import { CATEGORIES, type Category } from '@/lib/listingOptions';
 
-const CATEGORIES: { label: string; value: Category | 'ALL'; icon: any }[] = [
-    { label: 'All Items', value: 'ALL', icon: Layers },
-    { label: 'Textbooks', value: 'TEXTBOOKS', icon: Book },
-    { label: 'Electronics', value: 'ELECTRONICS', icon: Monitor },
-    { label: 'Furniture', value: 'FURNITURE', icon: Armchair },
-    { label: 'Clothing', value: 'CLOTHING', icon: Shirt },
-    { label: 'Bikes & Scooters', value: 'BIKES', icon: Bike },
-    { label: 'Kitchen', value: 'KITCHEN', icon: ChefHat },
-    { label: 'Free Stuff', value: 'FREE_STUFF', icon: Gift },
-    { label: 'Other', value: 'OTHER', icon: Layers },
-];
+const ICONS: Record<Category, LucideIcon> = {
+    TEXTBOOKS: Book,
+    ELECTRONICS: Monitor,
+    FURNITURE: Armchair,
+    CLOTHING: Shirt,
+    BIKES: Bike,
+    KITCHEN: ChefHat,
+    FREE_STUFF: Gift,
+    OTHER: Layers,
+};
+
+const OPTIONS = [
+    { value: 'ALL', label: 'All Items', icon: Layers },
+    ...CATEGORIES.map((category) => ({ ...category, icon: ICONS[category.value] })),
+] as const;
 
 interface CategorySidebarProps {
     selectedCategory: Category | 'ALL';
@@ -36,12 +41,13 @@ export default function CategorySidebar({ selectedCategory, onSelect }: Category
                 <h3 className="text-xs font-medium uppercase tracking-wider text-gray-400 mb-3 px-2">
                     Categories
                 </h3>
-                {CATEGORIES.map((cat) => {
+                {OPTIONS.map((cat) => {
                     const isActive = selectedCategory === cat.value;
                     return (
                         <button
                             key={cat.value}
                             onClick={() => onSelect(cat.value)}
+                            aria-pressed={isActive}
                             className={cn(
                                 "w-full flex items-center gap-2.5 px-2 py-1.5 rounded text-sm transition-colors",
                                 isActive

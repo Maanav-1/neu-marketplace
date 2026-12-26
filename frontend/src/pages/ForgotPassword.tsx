@@ -40,11 +40,13 @@ export default function ForgotPassword() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <FormAlert>{error}</FormAlert>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-gray-700">Email</label>
+                <label htmlFor="email" className="text-sm font-medium text-gray-700">Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
+                    id="email"
                     type="email"
+                    autoComplete="email"
                     placeholder="you@northeastern.edu"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -79,16 +81,12 @@ export default function ForgotPassword() {
             <p className="text-sm text-gray-500">
               If an account exists for this email, a 6-digit reset code is on its way.
             </p>
-            <Link to="/reset-password" state={{ email }} className="block">
-              <Button className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10">
-                Enter reset code
-              </Button>
-            </Link>
-            <Link to="/login" className="block">
-              <Button variant="outline" className="w-full border-gray-200 hover:bg-gray-50 h-10">
-                Back to login
-              </Button>
-            </Link>
+            <Button asChild className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10">
+              <Link to="/reset-password" state={{ email }}>Enter reset code</Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full border-gray-200 hover:bg-gray-50 h-10">
+              <Link to="/login">Back to login</Link>
+            </Button>
           </div>
         )}
       </div>

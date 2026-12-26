@@ -1,5 +1,5 @@
-export type Category = 'FURNITURE' | 'ELECTRONICS' | 'TEXTBOOKS' | 'CLOTHING' | 'BIKES' | 'KITCHEN' | 'FREE_STUFF' | 'OTHER';
-export type Condition = 'NEW' | 'LIKE_NEW' | 'GOOD' | 'FAIR' | 'POOR';
+import type { Category, Condition } from '@/lib/listingOptions';
+
 export type ListingStatus = 'ACTIVE' | 'SOLD' | 'EXPIRED' | 'DELETED';
 
 export interface User {
@@ -7,12 +7,13 @@ export interface User {
   email: string;
   name: string;
   profilePicUrl?: string;
-  emailVerified: boolean; // Added to fix User error
+  emailVerified: boolean;
   role: 'USER' | 'ADMIN';
 }
+
 export interface SavedItem {
   id: number;
-  listing: Listing; // Uses the ListingSummaryResponse structure
+  listing: Listing;
   savedAt: string;
 }
 
@@ -25,7 +26,7 @@ export interface ListingImage {
 export interface Seller {
   id: number;
   name: string;
-  profilePicUrl?: string; // Added to fix Seller error
+  profilePicUrl?: string;
   memberSince: string;
 }
 
@@ -42,11 +43,14 @@ export interface Listing {
   status: ListingStatus;
   thumbnailUrl?: string;
   images: ListingImage[];
-  seller: Seller; // Uses the full Seller interface above
-  createdAt: string; // Added to fix Listing error
+  seller: Seller;
+  createdAt: string;
   expiresAt: string;
-  isSaved: boolean; // Added to fix Listing detail error
+  isSaved: boolean;
 }
+
+/** What the seller fills in when creating or editing a listing. */
+export type ListingRequest = Pick<Listing, 'title' | 'description' | 'price' | 'category' | 'condition'>;
 
 export interface PagedResponse<T> {
   content: T[];

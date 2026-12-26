@@ -1,122 +1,72 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Loader2, Save, Trash2, CheckCircle, ArrowLeft } from 'lucide-react';
 import api from '@/api/client';
-import { uploadPhotos } from '@/api/listings';
+import { fetchListing, uploadPhotos } from '@/api/listings';
 import { useAuthStore } from '@/store/authStore';
+import { useLoad } from '@/hooks/useLoad';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import FormAlert from '@/components/FormAlert';
+import ListingFormFields from '@/components/ListingFormFields';
 import LoadError from '@/components/LoadError';
 import PhotoPicker from '@/components/PhotoPicker';
+import Spinner from '@/components/Spinner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-
-import type { Category, Condition, ListingRequest } from '@/types/listing';
-import type { Listing, ListingImage } from '@/types';
-
-const CATEGORIES: { value: Category; label: string }[] = [
-  { value: 'FURNITURE', label: 'Furniture' },
-  { value: 'ELECTRONICS', label: 'Electronics' },
-  { value: 'TEXTBOOKS', label: 'Textbooks' },
-  { value: 'CLOTHING', label: 'Clothing' },
-  { value: 'BIKES', label: 'Bikes & Scooters' },
-  { value: 'KITCHEN', label: 'Kitchen' },
-  { value: 'FREE_STUFF', label: 'Free Stuff' },
-  { value: 'OTHER', label: 'Other' },
-];
-
-const CONDITIONS: { value: Condition; label: string }[] = [
-  { value: 'NEW', label: 'New' },
-  { value: 'LIKE_NEW', label: 'Like New' },
-  { value: 'GOOD', label: 'Good' },
-  { value: 'FAIR', label: 'Fair' },
-  { value: 'POOR', label: 'Poor' },
-];
+import type { Listing, ListingImage, ListingRequest } from '@/types';
 
 export default function EditListing() {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+  const { slug = '' } = useParams<{ slug: string }>();
   const { user } = useAuthStore();
+  const loadListing = useCallback(() => fetchListing(slug), [slug]);
+  const { data: listing, error, loading, reload } = useLoad(loadListing, "We couldn't load this listing. Please try again.");
+
+  if (loading) return <Spinner />;
+
+  return (
+    <div className="max-w-2xl mx-auto py-8">
+      {!listing ? (
+        <LoadError message={error} onRetry={reload} />
+      ) : listing.seller.id !== user?.id ? (
+        <p className="text-center py-16 text-gray-600 font-medium">You can only edit your own listings.</p>
+      ) : (
+        <EditListingForm listing={listing} />
+      )}
+    </div>
+  );
+}
+
+function EditListingForm({ listing }: { listing: Listing }) {
+  const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [savedPhotos, setSavedPhotos] = useState<ListingImage[]>([]);
+  const [savedPhotos, setSavedPhotos] = useState(listing.images);
   const [newPhotos, setNewPhotos] = useState<File[]>([]);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
-  const [listingId, setListingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<ListingRequest>({
-    title: '',
-    description: '',
-    price: 0,
-    category: 'ELECTRONICS',
-    condition: 'NEW',
+    title: listing.title,
+    description: listing.description ?? '',
+    price: listing.price,
+    category: listing.category,
+    condition: listing.condition,
   });
-
-  const userId = user?.id;
-  const fetchListing = useCallback(async () => {
-    try {
-      setLoading(true);
-      setLoadError('');
-      const { data } = await api.get<Listing>(`/listings/${slug}`);
-      if (data.seller.id !== userId) {
-        toast({ variant: "destructive", title: "You can only edit your own listings" });
-        return navigate('/');
-      }
-      setListingId(data.id);
-      setSavedPhotos(data.images);
-      setFormData({
-        title: data.title,
-        description: data.description,
-        price: data.price,
-        category: data.category,
-        condition: data.condition,
-      });
-    } catch (err) {
-      setLoadError(getErrorMessage(err, "We couldn't load this listing. Please try again."));
-    } finally {
-      setLoading(false);
-    }
-  }, [slug, userId, navigate, toast]);
-
-  useEffect(() => {
-    fetchListing();
-  }, [fetchListing]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving || !listingId) return;
+    if (saving) return;
     setSaving(true);
     setSaveError('');
 
     let detailsSaved = false;
     try {
-      await api.put(`/listings/${listingId}`, formData);
+      await api.put(`/listings/${listing.id}`, formData);
       detailsSaved = true;
-      if (newPhotos.length > 0) await uploadPhotos(listingId, newPhotos);
+      if (newPhotos.length > 0) await uploadPhotos(listing.id, newPhotos);
       toast({ title: "Saved", description: "Changes applied." });
-      navigate(`/listings/${slug}`);
+      navigate(`/listings/${listing.slug}`);
     } catch (err) {
       const reason = getErrorMessage(err);
       setSaveError(detailsSaved ? `Your details were saved, but the new photos didn't upload. ${reason}` : `Your changes weren't saved. ${reason}`);
@@ -139,7 +89,7 @@ export default function EditListing() {
 
   const handleDelete = async () => {
     try {
-      await api.delete(`/listings/${listingId}`);
+      await api.delete(`/listings/${listing.id}`);
       toast({ title: "Deleted" });
       navigate('/my-listings');
     } catch (err) {
@@ -149,7 +99,7 @@ export default function EditListing() {
 
   const handleMarkAsSold = async () => {
     try {
-      await api.patch(`/listings/${listingId}/sold`);
+      await api.patch(`/listings/${listing.id}/sold`);
       toast({ title: "Marked as sold" });
       navigate('/my-listings');
     } catch (err) {
@@ -157,15 +107,8 @@ export default function EditListing() {
     }
   };
 
-  if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-gray-400" /></div>;
-  if (loadError) return (
-    <div className="max-w-2xl mx-auto py-8">
-      <LoadError message={loadError} onRetry={fetchListing} />
-    </div>
-  );
-
   return (
-    <div className="max-w-2xl mx-auto py-8">
+    <>
       <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-black mb-6 transition-colors">
         <ArrowLeft size={14} /> Back
       </button>
@@ -182,75 +125,7 @@ export default function EditListing() {
           disabled={saving || deletingPhoto}
         />
 
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-gray-700">Title</label>
-          <Input
-            value={formData.title}
-            onChange={e => setFormData({ ...formData, title: e.target.value })}
-            className="bg-white border-gray-200 h-10 focus:border-gray-400 focus:ring-0"
-            required
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Price</label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={formData.price}
-                onChange={e => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                className="bg-white border-gray-200 h-10 pl-7 focus:border-gray-400 focus:ring-0"
-                required
-              />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Condition</label>
-            <Select
-              value={formData.condition}
-              onValueChange={(value) => setFormData({ ...formData, condition: value as Condition })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select condition" />
-              </SelectTrigger>
-              <SelectContent>
-                {CONDITIONS.map(cond => (
-                  <SelectItem key={cond.value} value={cond.value}>{cond.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-gray-700">Category</label>
-          <Select
-            value={formData.category}
-            onValueChange={(value) => setFormData({ ...formData, category: value as Category })}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select category" />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map(cat => (
-                <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-gray-700">Description</label>
-          <textarea
-            value={formData.description}
-            onChange={e => setFormData({ ...formData, description: e.target.value })}
-            className="w-full min-h-[120px] p-3 rounded-lg bg-white border border-gray-200 text-sm focus:border-gray-400 focus:ring-0 focus:outline-none resize-none"
-          />
-        </div>
+        <ListingFormFields value={formData} onChange={setFormData} />
 
         <FormAlert>{saveError}</FormAlert>
         <Button type="submit" disabled={saving || deletingPhoto} className="w-full bg-black hover:bg-gray-800 text-white font-medium h-10">
@@ -269,25 +144,20 @@ export default function EditListing() {
           >
             <CheckCircle size={14} className="mr-1.5" /> Mark Sold
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
+          <ConfirmDialog
+            trigger={
               <Button variant="outline" className="flex-1 h-9 text-sm border-gray-200 text-red-600 hover:bg-red-50">
                 <Trash2 size={14} className="mr-1.5" /> Delete
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="bg-white border-gray-200">
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete listing?</AlertDialogTitle>
-                <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel className="border-gray-200">Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white">Delete</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+            }
+            title="Delete listing?"
+            description="This cannot be undone."
+            confirmLabel="Delete"
+            onConfirm={handleDelete}
+            destructive
+          />
         </div>
       </div>
-    </div>
+    </>
   );
 }

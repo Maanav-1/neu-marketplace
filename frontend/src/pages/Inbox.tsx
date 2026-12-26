@@ -1,35 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '@/api/client';
-import { getErrorMessage } from '@/lib/errors';
+import { useLoad } from '@/hooks/useLoad';
 import LoadError from '@/components/LoadError';
 import { MessageSquareOff, User } from 'lucide-react';
 import type { Conversation } from '@/types/chat';
 
+const loadConversations = async () => (await api.get<Conversation[]>('/conversations')).data;
+
 export default function Inbox() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const fetchInbox = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const { data } = await api.get('/conversations');
-      setConversations(data);
-    } catch (err) {
-      setError(getErrorMessage(err, "We couldn't load your messages. Please try again."));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchInbox();
-  }, [fetchInbox]);
+  const { data: conversations = [], error, loading, reload } = useLoad(
+    loadConversations,
+    "We couldn't load your messages. Please try again.",
+  );
 
   if (loading) return (
-    <div className="max-w-2xl mx-auto py-10">
+    <div role="status" aria-label="Loading messages" className="max-w-2xl mx-auto py-10">
       <div className="animate-pulse space-y-3">
         <div className="h-6 w-32 bg-gray-100 rounded"></div>
         {[...Array(3)].map((_, i) => (
@@ -44,7 +29,7 @@ export default function Inbox() {
       <h1 className="text-2xl font-semibold text-black mb-6">Messages</h1>
 
       {error ? (
-        <LoadError message={error} onRetry={fetchInbox} />
+        <LoadError message={error} onRetry={reload} />
       ) : conversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 border border-dashed border-gray-200 rounded-lg">
           <MessageSquareOff className="h-10 w-10 mb-3 text-gray-300" />
