@@ -17,6 +17,8 @@
     <properties>
         <java.version>17</java.version>
         <azure-storage-blob.version>12.37.3</azure-storage-blob.version>
+        <!-- Versioned separately from Flyway: 10.18.0 is the release made for Flyway 11.7 -->
+        <flyway-database-tidb.version>10.18.0</flyway-database-tidb.version>
         <jjwt.version>0.13.0</jjwt.version>
     </properties>
 
@@ -71,6 +73,20 @@
             <scope>runtime</scope>
         </dependency>
 
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <!-- Production is TiDB, which lacks some of what flyway-mysql uses, e.g. CREATE TABLE ... SELECT -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-tidb</artifactId>
+            <version>${flyway-database-tidb.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

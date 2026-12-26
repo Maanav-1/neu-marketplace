@@ -44,4 +44,14 @@ class ProductionConfigTest {
     // Compared as a boolean so that a failing test can never print the key
     assertThat(yaml.contains("AccountKey=")).isFalse();
   }
+
+  @Test
+  void onlyFlywayChangesTheSchema() throws IOException {
+    PropertySourcesPropertyResolver properties = prodProperties();
+
+    assertThat(properties.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("none");
+    // The existing database has version 1's tables but no history, so version 1 must not run there
+    assertThat(properties.getProperty("spring.flyway.baseline-on-migrate")).isEqualTo("true");
+    assertThat(properties.getProperty("spring.flyway.baseline-version")).isEqualTo("1");
+  }
 }

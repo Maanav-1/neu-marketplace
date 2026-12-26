@@ -41,7 +41,7 @@ public class Listing {
   private Category category;
 
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false)
+  @Column(name = "`condition`", nullable = false) // Quoted because it is a reserved word in MySQL
   private Condition condition;
 
   @Enumerated(EnumType.STRING)
