@@ -1,13 +1,20 @@
-# Runs the tests on pull requests and on every branch except main, which the deploy workflow builds.
+# Runs the backend tests on pull requests and on every branch except main, which the deploy workflow
+# builds.
 # Uses no secrets and deploys nothing.
 
-name: Tests
+name: Backend tests
 
 on:
   pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-tests.yml'
   push:
     branches-ignore:
       - main
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-tests.yml'
 
 permissions:
   contents: read
@@ -41,5 +48,6 @@ jobs:
 
       - name: Build and test
         run: mvn -B clean install
+        working-directory: backend
         env:
           MIGRATION_TEST_DB_URL: jdbc:mysql://localhost:3306

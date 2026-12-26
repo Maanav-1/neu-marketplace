@@ -1,0 +1,9 @@
+# Each folder has its own rules as well. These cover the whole repository.
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db

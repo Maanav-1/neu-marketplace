@@ -4,7 +4,7 @@ The REST API of a marketplace where Northeastern students buy and sell second-ha
 textbooks, bikes and so on. Sellers post listings with photos, buyers search and message them, and
 administrators handle reports.
 
-The website, a separate React app, runs at <https://neu-marketplace.vercel.app>.
+The website that uses it is in [`frontend`](../frontend) and runs at <https://neu-marketplace.vercel.app>.
 
 **Built with** Java 17, Spring Boot 3.5 (Web, Security, Data JPA, Validation, Mail, Actuator), Flyway,
 TiDB (MySQL-compatible), Azure Blob Storage and Maven. The tests use JUnit 5 and an in-memory H2 database.
@@ -106,7 +106,7 @@ here.
 
 ## Run it locally
 
-You need JDK 17 or newer. Maven comes with the wrapper.
+You need JDK 17 or newer. Maven comes with the wrapper. Run the commands below in the `backend` folder.
 
 ```bash
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
@@ -163,9 +163,10 @@ Other settings, such as rate limits and clean-up periods, are in `src/main/resou
 
 ## Deployment
 
-The API runs on Azure App Service. A push to `main` starts `.github/workflows/main_neu-marketplace.yml`, which
-builds the jar, runs the tests and deploys it. Pull requests and other branches run `.github/workflows/tests.yml`,
-which also runs `MigrationTest` against MySQL and deploys nothing.
+The API runs on Azure App Service. A push to `main` that changes this folder starts the
+[deploy workflow](../.github/workflows/main_neu-marketplace.yml), which builds the jar, runs the tests and deploys
+it. Pull requests and other branches run the [test workflow](../.github/workflows/backend-tests.yml), which also
+runs `MigrationTest` against MySQL and deploys nothing.
 
 Migrations run when the app starts, so the database user must be allowed to create and alter tables. To change
 the schema, add a new file to `src/main/resources/db/migration` and never edit one that has been released.

@@ -1,6 +1,6 @@
 # NEU Marketplace (frontend)
 
-A marketplace built with Northeastern University students in mind, for buying and selling second-hand items and arranging the handover in a built-in chat. Anyone with a verified email address can join. This repository is the React web app. It talks to a separate Spring Boot REST API.
+A marketplace built with Northeastern University students in mind, for buying and selling second-hand items and arranging the handover in a built-in chat. Anyone with a verified email address can join. This folder is the React web app. It talks to the Spring Boot REST API in [`backend`](../backend).
 
 This is an independent student project and is not affiliated with the university.
 
@@ -37,7 +37,7 @@ This is an independent student project and is not affiliated with the university
 
 ## Running it locally
 
-You need Node 22.13 or newer, and the backend running on `http://localhost:8080`.
+You need Node 22.13 or newer, and the [backend](../backend/README.md#run-it-locally) running on `http://localhost:8080`. Run the commands in the `frontend` folder.
 
 ```bash
 npm install
@@ -66,7 +66,7 @@ The tests replace only the network layer (`src/test/mockApi.ts`), so they run th
 
 ## Deployment
 
-The site is hosted on Vercel, which builds and deploys every push to `main`. The two variables above are set in the Vercel project. `vercel.json` sends every address to `index.html`, so opening or refreshing a page such as `/listings/desk-lamp` works.
+The site is hosted on Vercel, which builds and deploys every push to `main`, with `frontend` as the project's root directory. The two variables above are set in the Vercel project. `vercel.json` sends every address to `index.html`, so opening or refreshing a page such as `/listings/desk-lamp` works.
 
 After a deploy, a tab that was already open may ask for a page file that no longer exists. The app catches this and offers to reload.
 
