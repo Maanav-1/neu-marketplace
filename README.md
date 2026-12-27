@@ -9,6 +9,8 @@ the handover in the built-in chat.
 
 **Live at <https://neu-marketplace.vercel.app>**
 
+![The home page, with categories, filters and a grid of items for sale](docs/home.png)
+
 This is an independent student project and is not affiliated with the university.
 
 ## What it does
