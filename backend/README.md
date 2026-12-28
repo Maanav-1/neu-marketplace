@@ -26,14 +26,13 @@ Posting a listing and starting a chat both require a verified email.
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Browser["React app"] -->|"JSON + JWT"| API["Spring Boot API"]
-    Browser -->|"sign-in"| Google["Google OAuth2"]
-    Google --> API
+flowchart TB
+    Browser["React app<br/>(Vercel)"] -->|"loads photos"| Blob["Azure Blob<br/>Storage"]
+    Browser -->|"JSON + JWT"| API["Spring Boot API<br/>(Azure App Service)"]
+    API -->|"saves photos"| Blob
     API --> DB[("TiDB")]
-    API -->|"photos"| Blob["Azure Blob Storage"]
-    API -->|"codes"| SMTP["SMTP server"]
-    Browser -->|"loads photos"| Blob
+    API -->|"Google sign-in"| Google["Google<br/>OAuth2"]
+    API -->|"codes"| SMTP["Email"]
 ```
 
 It is one application in conventional layers. A request goes through the security filters to a controller, then

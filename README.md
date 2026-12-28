@@ -24,14 +24,13 @@ This is an independent student project and is not affiliated with the university
 ## How it fits together
 
 ```mermaid
-flowchart LR
-    Browser["React app<br/>(Vercel)"] -->|"JSON + JWT"| API["Spring Boot API<br/>(Azure App Service)"]
-    Browser -->|"sign-in"| Google["Google OAuth2"]
-    Google --> API
+flowchart TB
+    Browser["React app<br/>(Vercel)"] -->|"loads photos"| Blob["Azure Blob<br/>Storage"]
+    Browser -->|"JSON + JWT"| API["Spring Boot API<br/>(Azure App Service)"]
+    API -->|"saves photos"| Blob
     API --> DB[("TiDB")]
-    API -->|"photos"| Blob["Azure Blob Storage"]
+    API -->|"Google sign-in"| Google["Google<br/>OAuth2"]
     API -->|"codes"| SMTP["Email"]
-    Browser -->|"loads photos"| Blob
 ```
 
 | Folder | What it is | Built with | Details |
@@ -58,7 +57,8 @@ cp .env.example .env
 npm run dev
 ```
 
-The website opens on `http://localhost:5173`.
+The website opens on `http://localhost:5173`. Posting and chatting need a code sent by email; the
+[backend README](backend/README.md#run-it-locally) explains how to read it locally.
 
 ## Tests and deployment
 
@@ -69,4 +69,5 @@ Pull requests run the tests of whichever folder they change. A push to `main` de
 | `frontend/` | Vercel, with `frontend` as the project's root directory | Vercel |
 | `backend/` | [GitHub Actions](.github/workflows/main_neu-marketplace.yml), after the tests pass | Azure App Service |
 
-Keys and passwords are stored in the settings of Azure, Vercel and GitHub, never in this repository.
+Production keys and passwords are stored in Azure's settings, never in this repository. GitHub holds only the Azure IDs
+used to deploy, and Vercel only the API's addresses.
